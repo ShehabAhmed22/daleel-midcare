@@ -1,0 +1,39 @@
+import { createBrowserRouter, Navigate } from "react-router-dom";
+
+// Layout & Guards
+import Layout from "../../shared/layout/Layout";
+import ProtectedRoute from "./ProtectedRoute";
+
+// Pages
+import Login from "../../features/auth/Login";
+import Register from "../../features/auth/Register";
+import Dashboard from "../../features/dashboard/Dashboard";
+import Categories from "../../features/categories/Categories";
+import Users from "../../features/users/Users";
+import Things from "../../features/things/Things";
+import Services from "../../features/services/Services";
+
+export const router = createBrowserRouter([
+  // ── Public (no layout) ────────────────────────────────────────────────────
+  { path: "/login", element: <Login /> },
+  { path: "/register", element: <Register /> },
+
+  // ── Protected (with Sidebar + Navbar) ─────────────────────────────────────
+  {
+    element: (
+      <ProtectedRoute>
+        <Layout />
+      </ProtectedRoute>
+    ),
+    children: [
+      { index: true, element: <Dashboard /> },
+      { path: "categories", element: <Categories /> },
+      { path: "users", element: <Users /> },
+      { path: "things", element: <Things /> },
+      { path: "services", element: <Services /> },
+    ],
+  },
+
+  // ── Fallback ──────────────────────────────────────────────────────────────
+  { path: "*", element: <Navigate to="/" replace /> },
+]);
