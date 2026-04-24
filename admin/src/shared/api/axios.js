@@ -1,8 +1,7 @@
 import axios from "axios";
 
 // const BASE_URL = "http://localhost:8080/api/";
-const BASE_URL =
-  "https://hospital-ih45jlapr-mostafas-projects-f004e271.vercel.app/api/";
+const BASE_URL = "https://hospital-api-rosy-five.vercel.app/api/";
 
 const api = axios.create({
   baseURL: BASE_URL,

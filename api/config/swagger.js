@@ -10,7 +10,7 @@ const options = {
     },
     servers: [
       {
-        url: "https://hospital-ih45jlapr-mostafas-projects-f004e271.vercel.app",
+        url: "https://hospital-api-rosy-five.vercel.app",
         description: "Production server",
       },
       {
