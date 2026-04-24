@@ -16,11 +16,20 @@ const generateToken = (userId) => {
 // ─────────────────────────────────────────────────────────────
 const register = async (req, res) => {
   try {
-    const { username, password, phoneNumber, typeofUser } = req.body;
+    const { username, password, phoneNumber, typeofUser, role } = req.body;
 
-    if (!username || !password || !phoneNumber) {
+    if (!username || !password || !phoneNumber || !role) {
       return res.status(400).json({
-        error: "All fields are required (username, password, phoneNumber)",
+        error:
+          "All fields are required (username, password, phoneNumber, role)",
+      });
+    }
+
+    // validate role
+    const allowedRoles = ["USER", "SERVICE_PROVIDER"];
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({
+        error: "role must be either USER or SERVICE_PROVIDER",
       });
     }
 
@@ -46,7 +55,7 @@ const register = async (req, res) => {
         password: hashedPassword,
         phoneNumber,
         typeofUser: typeofUser || "NORMAL",
-        role: "USER",
+        role, // ← now taken from request
       },
       select: {
         id: true,
