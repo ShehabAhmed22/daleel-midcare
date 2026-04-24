@@ -16,66 +16,48 @@ const generateToken = (userId) => {
 // ─────────────────────────────────────────────────────────────
 const register = async (req, res) => {
   try {
-    const { username, email, password, phoneNumber, typeofUser } = req.body;
+    const { username, password, phoneNumber, typeofUser } = req.body;
 
-    // Validate
-    if (!username || !email || !password || !phoneNumber) {
+    if (!username || !password || !phoneNumber) {
       return res.status(400).json({
-        error:
-          "All fields are required (username, email, password, phoneNumber)",
+        error: "All fields are required (username, password, phoneNumber)",
       });
     }
 
-    // Check existing email
-    const existingEmail = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (existingEmail) {
-      return res.status(400).json({ error: "Email already exists" });
-    }
-
-    // Check existing username
     const existingUsername = await prisma.user.findUnique({
       where: { username },
     });
-
     if (existingUsername) {
       return res.status(400).json({ error: "Username already exists" });
     }
 
-    // Check existing phone
-    const existingPhone = await prisma.user.findFirst({
+    const existingPhone = await prisma.user.findUnique({
       where: { phoneNumber },
     });
-
     if (existingPhone) {
       return res.status(400).json({ error: "Phone number already registered" });
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create user
     const user = await prisma.user.create({
       data: {
         username,
-        email,
         password: hashedPassword,
         phoneNumber,
         typeofUser: typeofUser || "NORMAL",
+        role: "USER",
       },
       select: {
         id: true,
         username: true,
-        email: true,
         phoneNumber: true,
+        typeofUser: true,
         role: true,
         createdAt: true,
       },
     });
 
-    // Generate token
     const token = generateToken(user.id);
 
     res.status(201).json({
@@ -98,18 +80,21 @@ const login = async (req, res) => {
   try {
     const { phoneNumber, password } = req.body;
 
-    // Check user
+    if (!phoneNumber || !password) {
+      return res
+        .status(400)
+        .json({ error: "phoneNumber and password are required" });
+    }
+
     const user = await prisma.user.findUnique({
       where: { phoneNumber },
     });
 
     if (!user) {
-      return res.status(400).json({ error: "User not found" });
+      return res.status(404).json({ error: "User not found" });
     }
 
-    // Compare password
     const isMatch = await bcrypt.compare(password, user.password);
-
     if (!isMatch) {
       return res.status(401).json({ error: "Wrong password" });
     }
@@ -121,18 +106,19 @@ const login = async (req, res) => {
       user: {
         id: user.id,
         username: user.username,
-        email: user.email,
         phoneNumber: user.phoneNumber,
         role: user.role,
+        typeofUser: user.typeofUser,
+        serviceProvider: user.serviceProvider ?? null,
         createdAt: user.createdAt,
       },
       token,
     });
   } catch (error) {
-    console.log(error); // 👈 مهم
+    console.error(error);
     res.status(500).json({
       error: "Login failed",
-      details: error.message, // 👈 ده الأهم
+      details: error.message,
     });
   }
 };
@@ -159,7 +145,6 @@ const getProfile = async (req, res) => {
       select: {
         id: true,
         username: true,
-        email: true,
         phoneNumber: true,
         whatsAppNumber: true,
         address: true,
@@ -170,9 +155,47 @@ const getProfile = async (req, res) => {
       },
     });
 
+    if (!user) return res.status(404).json({ error: "User not found" });
+
     res.status(200).json({ user });
   } catch (error) {
-    res.status(500).json({ error: "Get profile failed" });
+    res
+      .status(500)
+      .json({ error: "Get profile failed", details: error.message });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// Change Password
+// ─────────────────────────────────────────────────────────────
+const changePassword = async (req, res) => {
+  try {
+    const { oldPassword, newPassword } = req.body;
+
+    if (!oldPassword || !newPassword) {
+      return res
+        .status(400)
+        .json({ error: "oldPassword and newPassword are required" });
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+
+    const isMatch = await bcrypt.compare(oldPassword, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ error: "Old password is incorrect" });
+    }
+
+    const hashed = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: req.user.id },
+      data: { password: hashed },
+    });
+
+    res.status(200).json({ message: "Password changed successfully" });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ error: "Change password failed", details: error.message });
   }
 };
 
@@ -181,4 +204,5 @@ module.exports = {
   login,
   logout,
   getProfile,
+  changePassword,
 };

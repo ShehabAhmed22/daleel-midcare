@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useTheme } from "../../app/providers/ThemeProvider";
 import { useLang } from "../../app/providers/I18nProvider";
 import { useAuth } from "../../app/providers/AuthProvider";
@@ -47,9 +47,11 @@ export default function Navbar() {
 
         {/* Avatar + username */}
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-semibold uppercase">
-            {user?.username?.[0] ?? "U"}
-          </div>
+          <NavLink to={"/profile"}>
+            <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-semibold uppercase">
+              {user?.username?.[0] ?? "U"}
+            </div>
+          </NavLink>
           <span className="text-sm text-gray-700 dark:text-gray-300 hidden sm:block">
             {user?.username}
           </span>

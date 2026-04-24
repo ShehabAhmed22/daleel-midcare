@@ -6,7 +6,6 @@ const { Pagination } = require("../../../utils/pagination");
 const userSelect = {
   id: true,
   username: true,
-  email: true,
   profilePic: true,
   phoneNumber: true,
   whatsAppNumber: true,
@@ -26,7 +25,6 @@ const getAllUsers = async (req, res, next) => {
       ...(search && {
         OR: [
           { username: { contains: search } },
-          { email: { contains: search } },
           { phoneNumber: { contains: search } },
         ],
       }),
@@ -91,7 +89,6 @@ const createUser = async (req, res, next) => {
   try {
     const {
       username,
-      email,
       password,
       profilePic,
       phoneNumber,
@@ -101,15 +98,12 @@ const createUser = async (req, res, next) => {
       role,
     } = req.body;
 
-    if (!username || !email || !password || !phoneNumber || !typeofUser) {
+    if (!username || !password || !phoneNumber || !typeofUser) {
       throw new ApiError(
         400,
-        "username, email, password, phoneNumber, typeofUser are required",
+        "username, password, phoneNumber, typeofUser are required",
       );
     }
-
-    const existingEmail = await prisma.user.findUnique({ where: { email } });
-    if (existingEmail) throw new ApiError(409, "Email already in use");
 
     const existingUsername = await prisma.user.findUnique({
       where: { username },
@@ -120,7 +114,6 @@ const createUser = async (req, res, next) => {
     const user = await prisma.user.create({
       data: {
         username,
-        email,
         password,
         profilePic,
         phoneNumber,
@@ -146,7 +139,6 @@ const updateUser = async (req, res, next) => {
     const { id } = req.params;
     const {
       username,
-      email,
       profilePic,
       phoneNumber,
       whatsAppNumber,
@@ -160,11 +152,6 @@ const updateUser = async (req, res, next) => {
     });
     if (!existing) throw new ApiError(404, "User not found");
 
-    if (email && email !== existing.email) {
-      const conflict = await prisma.user.findUnique({ where: { email } });
-      if (conflict) throw new ApiError(409, "Email already in use");
-    }
-
     if (username && username !== existing.username) {
       const conflict = await prisma.user.findUnique({ where: { username } });
       if (conflict) throw new ApiError(409, "Username already in use");
@@ -174,7 +161,6 @@ const updateUser = async (req, res, next) => {
       where: { id: Number(id) },
       data: {
         ...(username !== undefined && { username }),
-        ...(email !== undefined && { email }),
         ...(profilePic !== undefined && { profilePic }),
         ...(phoneNumber !== undefined && { phoneNumber }),
         ...(whatsAppNumber !== undefined && { whatsAppNumber }),

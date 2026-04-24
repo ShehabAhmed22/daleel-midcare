@@ -17,7 +17,6 @@ const authenticate = async (req, res, next) => {
       select: {
         id: true,
         username: true,
-        email: true,
         phoneNumber: true,
         whatsAppNumber: true,
         address: true,
@@ -89,7 +88,6 @@ const optionalAuthenticate = async (req, res, next) => {
       select: {
         id: true,
         username: true,
-        email: true,
         phoneNumber: true,
         whatsAppNumber: true,
         address: true,

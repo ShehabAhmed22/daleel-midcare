@@ -7,27 +7,27 @@ import {
   deleteServiceTypeApi,
   getServiceProvidersApi,
   getServiceProviderByIdApi,
+  getMyServiceProvidersApi,
   createServiceProviderApi,
   updateServiceProviderApi,
   deleteServiceProviderApi,
+  deleteMyServiceProviderApi,
 } from "../../shared/api/services.api";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // KEYS
 // ─────────────────────────────────────────────────────────────────────────────
-
 const KEYS = {
-  // Root scopes  ← used by invalidateQueries to bust entire scope at once
   types: ["services", "types"],
   providers: ["services", "providers"],
+  myProviders: ["services", "providers", "my"],
 
-  // Types
   typesList: (params) => ["services", "types", "list", params],
   typeDetail: (id) => ["services", "types", "detail", id],
 
-  // Providers
   providersList: (params) => ["services", "providers", "list", params],
   providerDetail: (id) => ["services", "providers", "detail", id],
+  myProvidersList: (params) => ["services", "providers", "my", "list", params],
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -39,7 +39,6 @@ export function useServiceTypes(params = {}) {
     queryKey: KEYS.typesList(params),
     queryFn: async () => {
       const res = await getServiceTypesApi(params);
-      // Backend: { data: { data: [], meta: {} } }  →  return { data: [], meta: {} }
       return res.data.data;
     },
   });
@@ -84,7 +83,7 @@ export function useDeleteServiceType() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SERVICE PROVIDERS
+// SERVICE PROVIDERS  (public)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function useServiceProviders(params = {}) {
@@ -92,7 +91,6 @@ export function useServiceProviders(params = {}) {
     queryKey: KEYS.providersList(params),
     queryFn: async () => {
       const res = await getServiceProvidersApi(params);
-      // Backend: { data: { data: [], meta: {} } }  →  return { data: [], meta: {} }
       return res.data.data;
     },
   });
@@ -113,7 +111,10 @@ export function useCreateServiceProvider() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: createServiceProviderApi,
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEYS.providers }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEYS.providers });
+      qc.invalidateQueries({ queryKey: KEYS.myProviders });
+    },
   });
 }
 
@@ -122,11 +123,9 @@ export function useUpdateServiceProvider() {
   return useMutation({
     mutationFn: updateServiceProviderApi,
     onSuccess: (_, { id }) => {
-      // Bust all provider lists (accept filter may change which rows appear)
       qc.invalidateQueries({ queryKey: KEYS.providers });
       qc.invalidateQueries({ queryKey: KEYS.providerDetail(id) });
-      // Profile data embeds provider info — refresh it too
-      qc.invalidateQueries({ queryKey: KEYS.profileByProvider(id) });
+      qc.invalidateQueries({ queryKey: KEYS.myProviders });
     },
   });
 }
@@ -137,8 +136,32 @@ export function useDeleteServiceProvider() {
     mutationFn: deleteServiceProviderApi,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: KEYS.providers });
-      // Profiles linked to deleted provider should also refresh
-      qc.invalidateQueries({ queryKey: KEYS.profiles });
+      qc.invalidateQueries({ queryKey: KEYS.myProviders });
+    },
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MY PROVIDERS  (owner scoped)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function useMyServiceProviders(params = {}) {
+  return useQuery({
+    queryKey: KEYS.myProvidersList(params),
+    queryFn: async () => {
+      const res = await getMyServiceProvidersApi(params);
+      return res.data.data; // { data: [], meta: {} }
+    },
+  });
+}
+
+export function useDeleteMyServiceProvider() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: deleteMyServiceProviderApi, // (id) => api.delete(`/services/providers/my/${id}`)
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEYS.myProviders });
+      qc.invalidateQueries({ queryKey: KEYS.providers });
     },
   });
 }

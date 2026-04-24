@@ -13,6 +13,7 @@ datasource db {
 enum Role {
   USER
   ADMIN
+  SERVICE_PROVIDER
 }
 
 enum ProviderStatus {
@@ -21,31 +22,18 @@ enum ProviderStatus {
   REJECTED
 }
 
-
-
 model User {
-  id              Int      @id @default(autoincrement())
-  username        String   @unique
-  email           String   @unique
-  password        String
-  profilePic      String?
-  address     String?  
-  phoneNumber     String   @unique
-  whatsAppNumber     String?   @unique
-  typeofUser      String?
-  role            Role     @default(USER)
+  id             Int               @id @default(autoincrement())
+  username       String            @unique
+  password       String
+  profilePic     String?
+  address        String?
+  phoneNumber    String            @unique
+  whatsAppNumber String?           @unique
+  typeofUser     String?
+  role           Role              @default(USER)
 
-  serviceProvider ServiceProvider?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model ServiceType {
-  id   Int    @id @default(autoincrement())
-  name String @unique
-  image String?
-
+  // 🔁 ONE USER → MANY PROVIDERS
   serviceProviders ServiceProvider[]
 
   createdAt DateTime @default(now())
@@ -53,19 +41,19 @@ model ServiceType {
 }
 
 model Category {
-  id        Int      @id @default(autoincrement())
-  name      String   @unique
-  image     String?      // ✅ added
-  desc      String?      // ✅ added
-  isActive  Boolean  @default(true) // ✅ added
+  id       Int     @id @default(autoincrement())
+  name     String  @unique
+  image    String?
+  desc     String?
+  isActive Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // 🔁 SELF RELATION
-  parentId  Int?
-  parent    Category?  @relation("CategoryChildren", fields: [parentId], references: [id])
-  children  Category[] @relation("CategoryChildren")
+  parentId Int?
+  parent   Category?  @relation("CategoryChildren", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryChildren")
 
   // 🔗 RELATIONS
   serviceProviders ServiceProvider[]
@@ -74,12 +62,23 @@ model Category {
   @@map("categories")
 }
 
+model ServiceType {
+  id    Int     @id @default(autoincrement())
+  name  String  @unique
+  image String?
+
+  serviceProviders ServiceProvider[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model ServiceProvider {
-  id            Int            @id @default(autoincrement())
-  name          String
-  status        ProviderStatus @default(PENDING)
-  isActive      Boolean        @default(true)
-  phoneNumber      String  @unique
+  id               Int            @id @default(autoincrement())
+  name             String
+  status           ProviderStatus @default(PENDING)
+  isActive         Boolean        @default(true)
+  phoneNumber      String         @unique
   whatsPhoneNumber String?
   age              Int?
   address          String?
@@ -87,14 +86,15 @@ model ServiceProvider {
   openedAt         String?
   closedAt         String?
 
-  userId        Int  @unique
-  user          User @relation(fields: [userId], references: [id])
+  // ✅ REMOVED @unique — one user can have many providers
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
 
   serviceTypeId Int
   serviceType   ServiceType @relation(fields: [serviceTypeId], references: [id])
 
-  categoryId    Int
-  category      Category @relation(fields: [categoryId], references: [id])
+  categoryId Int
+  category   Category @relation(fields: [categoryId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -104,19 +104,18 @@ model ServiceProvider {
 
 
 model Thing {
-  id        Int      @id @default(autoincrement())
-  name      String
-  address   String?
-  openedAt  String?   // "09:00"
-  closedAt  String?   // "17:00"
-  desc      String?
-  image     String?
-  isActive  Boolean   @default(true) // ✅ IMPORTANT
+  id       Int     @id @default(autoincrement())
+  name     String
+  address  String?
+  openedAt String?
+  closedAt String?
+  desc     String?
+  image    String?
+  isActive Boolean @default(true)
 
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  // 🔗 RELATION
   categoryId Int
   category   Category @relation(fields: [categoryId], references: [id])
 

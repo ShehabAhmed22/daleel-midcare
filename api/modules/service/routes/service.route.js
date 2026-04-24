@@ -16,9 +16,11 @@ const {
 const {
   getAllServiceProviders,
   getServiceProviderById,
+  getMyServiceProviders,
   createServiceProvider,
   updateServiceProvider,
   deleteServiceProvider,
+  deleteMyServiceProvider,
 } = require("../controllers/serviceProvider.controller");
 
 /**
@@ -28,9 +30,9 @@ const {
  *   description: Service system (types, providers, profiles, assignments)
  */
 
-///////////////////////////
+// ═══════════════════════════════════════════════
 // 🔵 SERVICE TYPES
-///////////////////////////
+// ═══════════════════════════════════════════════
 
 /**
  * @swagger
@@ -41,25 +43,16 @@ const {
  *     parameters:
  *       - in: query
  *         name: page
- *         schema:
- *           type: integer
- *           example: 1
+ *         schema: { type: integer, example: 1 }
  *       - in: query
  *         name: limit
- *         schema:
- *           type: integer
- *           example: 10
+ *         schema: { type: integer, example: 10 }
  *       - in: query
  *         name: search
- *         schema:
- *           type: string
- *           example: plumbing
+ *         schema: { type: string, example: plumbing }
  *       - in: query
  *         name: withCount
- *         schema:
- *           type: string
- *           enum: [true, false]
- *           example: "true"
+ *         schema: { type: string, enum: [true, false], example: "true" }
  *     responses:
  *       200:
  *         description: List of service types
@@ -76,9 +69,7 @@ router.get("/types", getAllServiceTypes);
  *       - in: path
  *         name: id
  *         required: true
- *         schema:
- *           type: integer
- *           example: 1
+ *         schema: { type: integer, example: 1 }
  *     responses:
  *       200:
  *         description: Service type found
@@ -101,8 +92,7 @@ router.get("/types/:id", getServiceTypeById);
  *         application/json:
  *           schema:
  *             type: object
- *             required:
- *               - name
+ *             required: [name]
  *             properties:
  *               name:
  *                 type: string
@@ -132,9 +122,7 @@ router.post("/types", authenticate, authorize("ADMIN"), createServiceType);
  *       - in: path
  *         name: id
  *         required: true
- *         schema:
- *           type: integer
- *           example: 1
+ *         schema: { type: integer, example: 1 }
  *     requestBody:
  *       required: true
  *       content:
@@ -170,9 +158,7 @@ router.put("/types/:id", authenticate, authorize("ADMIN"), updateServiceType);
  *       - in: path
  *         name: id
  *         required: true
- *         schema:
- *           type: integer
- *           example: 1
+ *         schema: { type: integer, example: 1 }
  *     responses:
  *       200:
  *         description: Deleted successfully
@@ -188,9 +174,9 @@ router.delete(
   deleteServiceType,
 );
 
-///////////////////////////
+// ═══════════════════════════════════════════════
 // 🟢 SERVICE PROVIDERS
-///////////////////////////
+// ═══════════════════════════════════════════════
 
 /**
  * @swagger
@@ -201,29 +187,19 @@ router.delete(
  *     parameters:
  *       - in: query
  *         name: page
- *         schema:
- *           type: integer
- *           example: 1
+ *         schema: { type: integer, example: 1 }
  *       - in: query
  *         name: limit
- *         schema:
- *           type: integer
- *           example: 10
+ *         schema: { type: integer, example: 10 }
  *       - in: query
  *         name: search
- *         schema:
- *           type: string
- *           example: Ahmed
+ *         schema: { type: string, example: Ahmed }
  *       - in: query
  *         name: categoryId
- *         schema:
- *           type: integer
- *           example: 2
+ *         schema: { type: integer, example: 2 }
  *       - in: query
  *         name: serviceTypeId
- *         schema:
- *           type: integer
- *           example: 3
+ *         schema: { type: integer, example: 3 }
  *       - in: query
  *         name: status
  *         schema:
@@ -244,6 +220,30 @@ router.get("/providers", getAllServiceProviders);
 
 /**
  * @swagger
+ * /api/services/providers/my:
+ *   get:
+ *     summary: Get all my providers (logged-in user)
+ *     tags: [Services]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, example: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, example: 10 }
+ *     responses:
+ *       200:
+ *         description: List of user's own providers
+ *       401:
+ *         description: Unauthorized
+ */
+// ⚠️ IMPORTANT: /my must be BEFORE /:id so Express doesn't treat "my" as an id
+router.get("/providers/my", authenticate, getMyServiceProviders);
+
+/**
+ * @swagger
  * /api/services/providers/{id}:
  *   get:
  *     summary: Get service provider by id
@@ -252,9 +252,7 @@ router.get("/providers", getAllServiceProviders);
  *       - in: path
  *         name: id
  *         required: true
- *         schema:
- *           type: integer
- *           example: 1
+ *         schema: { type: integer, example: 1 }
  *     responses:
  *       200:
  *         description: Provider found
@@ -267,7 +265,7 @@ router.get("/providers/:id", getServiceProviderById);
  * @swagger
  * /api/services/providers:
  *   post:
- *     summary: Create service provider (Authenticated user)
+ *     summary: Create a service provider (authenticated user — unlimited)
  *     tags: [Services]
  *     security:
  *       - bearerAuth: []
@@ -277,11 +275,7 @@ router.get("/providers/:id", getServiceProviderById);
  *         application/json:
  *           schema:
  *             type: object
- *             required:
- *               - name
- *               - serviceTypeId
- *               - categoryId
- *               - phoneNumber
+ *             required: [name, serviceTypeId, categoryId, phoneNumber]
  *             properties:
  *               name:
  *                 type: string
@@ -315,9 +309,11 @@ router.get("/providers/:id", getServiceProviderById);
  *                 example: "18:00"
  *     responses:
  *       201:
- *         description: Provider created
+ *         description: Provider created (pending review)
  *       400:
  *         description: Missing required fields
+ *       409:
+ *         description: Phone number already taken
  */
 router.post("/providers", authenticate, createServiceProvider);
 
@@ -333,9 +329,7 @@ router.post("/providers", authenticate, createServiceProvider);
  *       - in: path
  *         name: id
  *         required: true
- *         schema:
- *           type: integer
- *           example: 1
+ *         schema: { type: integer, example: 1 }
  *     requestBody:
  *       required: true
  *       content:
@@ -394,6 +388,29 @@ router.put("/providers/:id", authenticate, updateServiceProvider);
 
 /**
  * @swagger
+ * /api/services/providers/my/{id}:
+ *   delete:
+ *     summary: Delete one of my providers (owner)
+ *     tags: [Services]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer, example: 1 }
+ *     responses:
+ *       200:
+ *         description: Provider deleted
+ *       403:
+ *         description: Forbidden — not your provider
+ *       404:
+ *         description: Provider not found
+ */
+router.delete("/providers/my/:id", authenticate, deleteMyServiceProvider);
+
+/**
+ * @swagger
  * /api/services/providers/{id}:
  *   delete:
  *     summary: Delete service provider (Admin only)
@@ -404,9 +421,7 @@ router.put("/providers/:id", authenticate, updateServiceProvider);
  *       - in: path
  *         name: id
  *         required: true
- *         schema:
- *           type: integer
- *           example: 1
+ *         schema: { type: integer, example: 1 }
  *     responses:
  *       200:
  *         description: Deleted successfully
