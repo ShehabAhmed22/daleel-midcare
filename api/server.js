@@ -23,6 +23,7 @@ const authRoute = require("./modules/auth/routes/auth.route");
 const app = express();
 const PORT = process.env.PORT || 8080;
 const PROD_URL = "https://hospital-admin-lemon.vercel.app";
+const BACKEND_URL = "https://hospital-api-rosy-five.vercel.app";
 
 // ── Core Middleware ───────────────────────────────────────────────────────────
 app.use(express.json({ limit: "5mb" }));
@@ -90,7 +91,7 @@ app.use(errorHandler);
 app.listen(PORT, () => {
   console.log(`🚀 Server running on PORT ${PORT}`);
   console.log(`📄 Swagger Docs (local): http://localhost:${PORT}/api-docs`);
-  console.log(`📄 Swagger Docs (prod):  ${PROD_URL}/api-docs`);
+  console.log(`📄 Swagger Docs (prod):  ${BACKEND_URL}/api-docs`);
 });
 
 module.exports = app;
