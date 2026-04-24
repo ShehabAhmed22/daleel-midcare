@@ -7,9 +7,8 @@
   "license": "ISC",
   "scripts": {
     "start": "nodemon server.js",
-    "build": "prisma generate",
-    "postinstall": "prisma generate",
-    "prod": "cd dist && bun install --production && bun server.js"
+    "build": "node scripts/generate-swagger.js && prisma generate",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/client": "6.x",
@@ -19,18 +18,14 @@
     "dotenv": "^17.2.3",
     "express": "^5.2.1",
     "express-rate-limit": "^8.3.2",
-    "fs": "^0.0.1-security",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
-    "path": "^0.12.7",
     "prisma": "6.x",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "esbuild": "^0.20.0",
-    "fs-extra": "^11.3.3",
     "nodemon": "^3.0.0"
   }
 }

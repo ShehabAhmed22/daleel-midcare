@@ -4,10 +4,10 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
 const swaggerUi = require("swagger-ui-express");
-const swaggerSpec = require("./config/swagger");
+const fs = require("fs");
+const path = require("path");
 
 const { errorHandler } = require("./middlewares/error.middleware");
-// const { apiLimiter } = require("./middlewares/rateLimiter.middleware");
 
 dotenv.config();
 
@@ -25,13 +25,25 @@ const PORT = process.env.PORT || 8080;
 const PROD_URL = "https://hospital-admin-lemon.vercel.app";
 const BACKEND_URL = "https://hospital-api-rosy-five.vercel.app";
 
+// ── Load Swagger Spec ─────────────────────────────────────────────────────────
+let swaggerDocument;
+const swaggerOutputPath = path.join(__dirname, "swagger-output.json");
+
+if (fs.existsSync(swaggerOutputPath)) {
+  // Production: use pre-generated static file
+  swaggerDocument = require("./swagger-output.json");
+} else {
+  // Local fallback: generate on the fly
+  swaggerDocument = require("./config/swagger");
+}
+
 // ── Core Middleware ───────────────────────────────────────────────────────────
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(
   helmet({
-    contentSecurityPolicy: false, // required for Swagger UI to load correctly
+    contentSecurityPolicy: false,
   }),
 );
 
@@ -58,9 +70,6 @@ app.get("/", async (req, res) => {
   }
 });
 
-// ── Rate Limiter ──────────────────────────────────────────────────────────────
-// app.use("/api", apiLimiter);
-
 // ── API Routes ────────────────────────────────────────────────────────────────
 app.use("/api/auth", authRoute);
 app.use("/api/users", userRoute);
@@ -71,12 +80,13 @@ app.use("/api/things", thingRoute);
 // ── Swagger ───────────────────────────────────────────────────────────────────
 app.get("/api-docs/swagger.json", (req, res) => {
   res.setHeader("Content-Type", "application/json");
-  res.send(swaggerSpec);
+  res.send(swaggerDocument);
 });
+
 app.use(
   "/api-docs",
   swaggerUi.serve,
-  swaggerUi.setup(swaggerSpec, {
+  swaggerUi.setup(swaggerDocument, {
     swaggerOptions: {
       persistAuthorization: true,
     },
