@@ -1,21 +1,26 @@
 import axios from "axios";
 
+// const BASE_URL = "http://localhost:8080/api/";
+const BASE_URL =
+  "https://hospital-ih45jlapr-mostafas-projects-f004e271.vercel.app/api/";
+
 const api = axios.create({
-  // baseURL: "http://localhost:8080/api/",
-  baseURL:
-    "https://hospital-ih45jlapr-mostafas-projects-f004e271.vercel.app/api/",
+  baseURL: BASE_URL,
   withCredentials: true,
 });
 
 // attach token
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-
-  return config;
-});
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem("token"); // Get token directly
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  },
+);
 
 export default api;
