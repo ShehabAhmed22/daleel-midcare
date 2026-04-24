@@ -3,9 +3,11 @@ const dotenv = require("dotenv");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
+const swaggerUi = require("swagger-ui-express");
+const swaggerSpec = require("./config/swagger");
 
 const { errorHandler } = require("./middlewares/error.middleware");
-const { apiLimiter } = require("./middlewares/rateLimiter.middleware");
+// const { apiLimiter } = require("./middlewares/rateLimiter.middleware");
 
 dotenv.config();
 
@@ -20,16 +22,20 @@ const authRoute = require("./modules/auth/routes/auth.route");
 
 const app = express();
 const PORT = process.env.PORT || 8080;
+const PROD_URL = "https://hospital-admin-lemon.vercel.app";
 
 // ── Core Middleware ───────────────────────────────────────────────────────────
-// app.set("trust proxy", true);
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: false, // required for Swagger UI to load correctly
+  }),
+);
 
 const corsOptions = {
-  origin: ["http://localhost:5173", "http://localhost:5174"],
+  origin: ["http://localhost:5173", "http://localhost:5174", PROD_URL],
   methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
   allowedHeaders: ["Content-Type", "Authorization", "Cookie"],
   exposedHeaders: ["Set-Cookie"],
@@ -50,9 +56,7 @@ app.get("/", async (req, res) => {
       .json({ error: "Database connection failed", details: error.message });
   }
 });
-// swagger documentation
-const swaggerUi = require("swagger-ui-express");
-const swaggerSpec = require("./config/swagger");
+
 // ── Rate Limiter ──────────────────────────────────────────────────────────────
 // app.use("/api", apiLimiter);
 
@@ -62,7 +66,22 @@ app.use("/api/users", userRoute);
 app.use("/api/categories", categoryRoute);
 app.use("/api/services", serviceRoute);
 app.use("/api/things", thingRoute);
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+// ── Swagger ───────────────────────────────────────────────────────────────────
+app.get("/api-docs/swagger.json", (req, res) => {
+  res.setHeader("Content-Type", "application/json");
+  res.send(swaggerSpec);
+});
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec, {
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
+    customSiteTitle: "Hospital API Docs",
+  }),
+);
 
 // ── Error Handler ─────────────────────────────────────────────────────────────
 app.use(errorHandler);
@@ -70,7 +89,8 @@ app.use(errorHandler);
 // ── Start Server ──────────────────────────────────────────────────────────────
 app.listen(PORT, () => {
   console.log(`🚀 Server running on PORT ${PORT}`);
-  console.log(`📄 Swagger Docs: http://localhost:${PORT}/api-docs`);
+  console.log(`📄 Swagger Docs (local): http://localhost:${PORT}/api-docs`);
+  console.log(`📄 Swagger Docs (prod):  ${PROD_URL}/api-docs`);
 });
 
 module.exports = app;
