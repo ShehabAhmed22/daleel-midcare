@@ -85,7 +85,7 @@ const { authenticate } = require("../../../middlewares/auth.middleware");
  *                       format: date-time
  *                 token:
  *                   type: string
- *                   example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+ *                   example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9sdasd...
  *       400:
  *         description: Validation error or duplicate field (username or phoneNumber)
  *       500:
