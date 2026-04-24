@@ -3,8 +3,7 @@ const dotenv = require("dotenv");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
-const fs = require("fs");
-const path = require("path");
+const swaggerJsdoc = require("swagger-jsdoc");
 
 const { errorHandler } = require("./middlewares/error.middleware");
 
@@ -24,25 +23,45 @@ const PORT = process.env.PORT || 8080;
 const PROD_URL = "https://hospital-admin-lemon.vercel.app";
 const BACKEND_URL = "https://hospital-api-rosy-five.vercel.app";
 
-// ── Load Swagger Spec ─────────────────────────────────────────────────────────
-let swaggerDocument;
-const swaggerOutputPath = path.join(__dirname, "swagger-output.json");
+// ── Swagger (generated at runtime) ───────────────────────────────────────────
+const swaggerOptions = {
+  definition: {
+    openapi: "3.0.0",
+    info: {
+      title: "Hospital API",
+      version: "1.0.0",
+      description: "API documentation",
+    },
+    servers: [
+      {
+        url: BACKEND_URL,
+        description: "Production server",
+      },
+      {
+        url: "http://localhost:8080",
+        description: "Local development",
+      },
+    ],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+        },
+      },
+    },
+  },
+  apis: ["./modules/**/routes/*.route.js"],
+};
 
-if (fs.existsSync(swaggerOutputPath)) {
-  swaggerDocument = require("./swagger-output.json");
-} else {
-  swaggerDocument = require("./config/swagger");
-}
+const swaggerDocument = swaggerJsdoc(swaggerOptions);
 
 // ── Core Middleware ───────────────────────────────────────────────────────────
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use(
-  helmet({
-    contentSecurityPolicy: false,
-  }),
-);
+app.use(helmet({ contentSecurityPolicy: false }));
 
 const corsOptions = {
   origin: ["http://localhost:5173", "http://localhost:5174", PROD_URL],
