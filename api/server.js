@@ -144,3 +144,5 @@ app.listen(PORT, () => {
 });
 
 module.exports = app;
+
+// node scripts/generate-swagger.js
