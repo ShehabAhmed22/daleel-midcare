@@ -6,7 +6,8 @@
   "author": "MosTaFa Abdulrahman",
   "license": "ISC",
   "scripts": {
-    "start": "nodemon server.js",
+    "start": "node server.js",
+    "dev": "nodemon server.js",
     "build": "node scripts/generate-swagger.js && prisma generate",
     "postinstall": "prisma generate"
   },
