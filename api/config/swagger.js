@@ -1,4 +1,6 @@
+// config/swagger.js
 const swaggerJsdoc = require("swagger-jsdoc");
+const path = require("path");
 
 const options = {
   definition: {
@@ -8,16 +10,6 @@ const options = {
       version: "1.0.0",
       description: "API documentation",
     },
-    servers: [
-      {
-        url: "https://hospital-api-rosy-five.vercel.app",
-        description: "Production server",
-      },
-      {
-        url: "http://localhost:8080",
-        description: "Local development",
-      },
-    ],
     components: {
       securitySchemes: {
         bearerAuth: {
@@ -28,7 +20,8 @@ const options = {
       },
     },
   },
-  apis: ["./modules/**/routes/*.route.js"],
+  // ✅ Absolute path
+  apis: [path.join(__dirname, "../modules/**/routes/*.route.js")],
 };
 
 module.exports = swaggerJsdoc(options);

@@ -1,9 +1,32 @@
 // scripts/generate-swagger.js
-const swaggerSpec = require("../config/swagger");
+const swaggerJsdoc = require("swagger-jsdoc");
 const fs = require("fs");
 const path = require("path");
 
-// Log what's being generated so you can verify
+const options = {
+  definition: {
+    openapi: "3.0.0",
+    info: {
+      title: "Hospital API",
+      version: "1.0.0",
+      description: "API documentation",
+    },
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+        },
+      },
+    },
+  },
+  // ✅ Absolute path — works on both local and Vercel
+  apis: [path.join(__dirname, "../modules/**/routes/*.route.js")],
+};
+
+const swaggerSpec = swaggerJsdoc(options);
+
 console.log("📋 Paths found:", Object.keys(swaggerSpec.paths || {}));
 
 fs.writeFileSync(
