@@ -3,7 +3,6 @@ const dotenv = require("dotenv");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
-const swaggerUi = require("swagger-ui-express");
 const fs = require("fs");
 const path = require("path");
 
@@ -30,10 +29,8 @@ let swaggerDocument;
 const swaggerOutputPath = path.join(__dirname, "swagger-output.json");
 
 if (fs.existsSync(swaggerOutputPath)) {
-  // Production: use pre-generated static file
   swaggerDocument = require("./swagger-output.json");
 } else {
-  // Local fallback: generate on the fly
   swaggerDocument = require("./config/swagger");
 }
 
@@ -83,16 +80,39 @@ app.get("/api-docs/swagger.json", (req, res) => {
   res.send(swaggerDocument);
 });
 
-app.use(
-  "/api-docs",
-  swaggerUi.serve,
-  swaggerUi.setup(swaggerDocument, {
-    swaggerOptions: {
-      persistAuthorization: true,
-    },
-    customSiteTitle: "Hospital API Docs",
-  }),
-);
+app.get("/api-docs", (req, res) => {
+  const specUrl = `${BACKEND_URL}/api-docs/swagger.json`;
+  res.send(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Hospital API Docs</title>
+        <meta charset="utf-8"/>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" type="text/css" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css">
+      </head>
+      <body>
+        <div id="swagger-ui"></div>
+        <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+        <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-standalone-preset.js"></script>
+        <script>
+          window.onload = function() {
+            SwaggerUIBundle({
+              url: "${specUrl}",
+              dom_id: '#swagger-ui',
+              presets: [
+                SwaggerUIBundle.presets.apis,
+                SwaggerUIStandalonePreset
+              ],
+              layout: "StandaloneLayout",
+              persistAuthorization: true,
+            })
+          }
+        </script>
+      </body>
+    </html>
+  `);
+});
 
 // ── Error Handler ─────────────────────────────────────────────────────────────
 app.use(errorHandler);
