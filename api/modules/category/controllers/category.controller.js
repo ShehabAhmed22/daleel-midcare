@@ -49,6 +49,113 @@ const getAllCategories = async (req, res, next) => {
   }
 };
 
+// GET /api/categories/roots — only top-level (parentId IS NULL)
+const getRootCategories = async (req, res, next) => {
+  try {
+    const { search } = req.query;
+
+    const where = {
+      parentId: null,
+      ...(search && { name: { contains: search, mode: "insensitive" } }),
+    };
+
+    const categories = await prisma.category.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        image: true,
+        desc: true,
+        isActive: true,
+        createdAt: true,
+        _count: {
+          select: { children: true, things: true, serviceProviders: true },
+        },
+      },
+    });
+
+    res.status(200).json(new ApiResponse(200, { categories }));
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/categories/:id/expand — returns subCategories + things + serviceProviders
+const expandCategory = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const numId = Number(id);
+    if (!id || isNaN(numId)) throw new ApiError(400, "Invalid category id");
+
+    const category = await prisma.category.findUnique({
+      where: { id: numId },
+      select: {
+        id: true,
+        name: true,
+        image: true,
+        desc: true,
+        isActive: true,
+        // Sub-categories
+        children: {
+          select: {
+            id: true,
+            name: true,
+            image: true,
+            desc: true,
+            isActive: true,
+            _count: {
+              select: { children: true, things: true, serviceProviders: true },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        },
+        // Things linked directly to this category
+        things: {
+          select: {
+            id: true,
+            name: true,
+            image: true,
+            address: true,
+            openedAt: true,
+            closedAt: true,
+            desc: true,
+            days: true,
+            isActive: true,
+          },
+          orderBy: { createdAt: "desc" },
+        },
+        // Service providers linked directly to this category
+        serviceProviders: {
+          select: {
+            id: true,
+            name: true,
+            profilePic: true,
+            phoneNumber: true,
+            address: true,
+            openedAt: true,
+            closedAt: true,
+            status: true,
+            isActive: true,
+            serviceType: { select: { id: true, name: true } },
+          },
+          orderBy: { createdAt: "desc" },
+        },
+        _count: {
+          select: { children: true, things: true, serviceProviders: true },
+        },
+      },
+    });
+
+    if (!category) throw new ApiError(404, "Category not found");
+
+    res.status(200).json(new ApiResponse(200, { category }));
+  } catch (error) {
+    next(error);
+  }
+};
+
 // GET /api/categories/:id
 const getCategoryById = async (req, res, next) => {
   try {
@@ -212,6 +319,8 @@ const deleteCategory = async (req, res, next) => {
 
 module.exports = {
   getAllCategories,
+  getRootCategories,
+  expandCategory,
   getCategoryById,
   createCategory,
   updateCategory,

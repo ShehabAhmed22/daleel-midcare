@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getCategoriesApi,
+  getRootCategoriesApi,
+  expandCategoryApi,
   getCategoryByIdApi,
   createCategoryApi,
   updateCategoryApi,
@@ -10,10 +12,12 @@ import {
 const KEYS = {
   all: ["categories"],
   list: (params) => ["categories", "list", params],
+  roots: (params) => ["categories", "roots", params],
+  expand: (id) => ["categories", "expand", id],
   detail: (id) => ["categories", "detail", id],
 };
 
-// ── GET ALL ────────────────────────────────────────────────────────────────────
+// ── GET ALL (paginated, filterable) ───────────────────────────────────────────
 export function useCategories(params = {}) {
   return useQuery({
     queryKey: KEYS.list(params),
@@ -21,6 +25,29 @@ export function useCategories(params = {}) {
       const res = await getCategoriesApi(params);
       return res.data.data; // { categories, pagination }
     },
+  });
+}
+
+// ── GET ROOT CATEGORIES (big fathers only, parentId = null) ───────────────────
+export function useRootCategories(params = {}) {
+  return useQuery({
+    queryKey: KEYS.roots(params),
+    queryFn: async () => {
+      const res = await getRootCategoriesApi(params);
+      return res.data.data.categories;
+    },
+  });
+}
+
+// ── EXPAND CATEGORY (sub-cats + things + providers) ───────────────────────────
+export function useExpandCategory(id) {
+  return useQuery({
+    queryKey: KEYS.expand(id),
+    queryFn: async () => {
+      const res = await expandCategoryApi(id);
+      return res.data.data.category;
+    },
+    enabled: !!id,
   });
 }
 
@@ -49,10 +76,11 @@ export function useCreateCategory() {
 export function useUpdateCategory() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: updateCategoryApi, // expects { id, ...fields }
+    mutationFn: updateCategoryApi,
     onSuccess: (_, { id }) => {
       qc.invalidateQueries({ queryKey: KEYS.all });
       qc.invalidateQueries({ queryKey: KEYS.detail(id) });
+      qc.invalidateQueries({ queryKey: KEYS.expand(id) });
     },
   });
 }

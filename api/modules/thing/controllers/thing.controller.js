@@ -16,6 +16,7 @@ const getAllThings = async (req, res, next) => {
         ],
       }),
       ...(categoryId && { categoryId: Number(categoryId) }),
+      ...(isActive !== undefined && { isActive: isActive === "true" }),
     };
 
     const pagination = new Pagination({
@@ -81,7 +82,7 @@ const getThingById = async (req, res, next) => {
 // POST /api/things
 const createThing = async (req, res, next) => {
   try {
-    const { name, address, openedAt, closedAt, desc, image, categoryId } =
+    const { name, address, openedAt, closedAt, desc, image, days, categoryId } =
       req.body;
 
     if (!name || !categoryId) {
@@ -101,6 +102,7 @@ const createThing = async (req, res, next) => {
         closedAt,
         desc,
         image,
+        days, // ✅ fixed — was missing before
         categoryId: Number(categoryId),
       },
       include: {
@@ -127,6 +129,7 @@ const updateThing = async (req, res, next) => {
       closedAt,
       desc,
       image,
+      days,
       categoryId,
       isActive,
     } = req.body;
@@ -152,6 +155,7 @@ const updateThing = async (req, res, next) => {
         ...(closedAt !== undefined && { closedAt }),
         ...(desc !== undefined && { desc }),
         ...(image !== undefined && { image }),
+        ...(days !== undefined && { days }),
         ...(categoryId !== undefined && { categoryId: Number(categoryId) }),
         ...(isActive !== undefined && { isActive }),
       },

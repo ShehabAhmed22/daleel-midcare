@@ -6,6 +6,8 @@ import {
   Layers,
   Hospital,
   User,
+  Megaphone,
+  BriefcaseMedical,
 } from "lucide-react";
 
 export default function Sidebar() {
@@ -17,6 +19,8 @@ export default function Sidebar() {
     { name: "Categories", path: "/categories", icon: Grid3X3 },
     { name: "Things", path: "/things", icon: Hospital },
     { name: "Services", path: "/services", icon: Layers },
+    { name: "Medicines", path: "/medicine", icon: BriefcaseMedical },
+    { name: "Advertisments", path: "/advertisment", icon: Megaphone },
     { name: "Profile", path: "/profile", icon: User },
   ];
 

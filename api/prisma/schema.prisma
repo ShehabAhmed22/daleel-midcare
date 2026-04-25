@@ -96,6 +96,8 @@ model ServiceProvider {
   categoryId Int
   category   Category @relation(fields: [categoryId], references: [id])
 
+  advertisements Advertisement[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -111,6 +113,7 @@ model Thing {
   closedAt String?
   desc     String?
   image    String?
+  days    String?
   isActive Boolean @default(true)
 
   createdAt DateTime @default(now())
@@ -119,5 +122,30 @@ model Thing {
   categoryId Int
   category   Category @relation(fields: [categoryId], references: [id])
 
+  advertisements Advertisement[]
+
   @@map("things")
+}
+
+
+
+model Advertisement {
+  id       Int     @id @default(autoincrement())
+  title    String
+  desc     String?
+  image    String?
+  isActive Boolean @default(true)
+
+  // ✅ Optional relation to Thing (nullable)
+  thingId Int?
+  thing   Thing? @relation(fields: [thingId], references: [id])
+
+  // ✅ Optional relation to ServiceProvider (nullable)
+  serviceProviderId Int?
+  serviceProvider   ServiceProvider? @relation(fields: [serviceProviderId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("advertisements")
 }

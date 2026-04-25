@@ -13,6 +13,8 @@ import Users from "../../features/users/Users";
 import Things from "../../features/things/Things";
 import Services from "../../features/services/Services";
 import Profile from "../../features/profile/Profile";
+import Medicine from "../../features/medicine/Medicine";
+import Advertisement from "../../features/advertisment/Advertisement";
 
 export const router = createBrowserRouter([
   // ── Public (no layout) ────────────────────────────────────────────────────
@@ -32,6 +34,8 @@ export const router = createBrowserRouter([
       { path: "users", element: <Users /> },
       { path: "things", element: <Things /> },
       { path: "services", element: <Services /> },
+      { path: "medicine", element: <Medicine /> },
+      { path: "advertisment", element: <Advertisement /> },
       { path: "profile", element: <Profile /> },
     ],
   },
