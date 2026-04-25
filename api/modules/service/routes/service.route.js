@@ -301,11 +301,17 @@ router.get("/providers/:id", getServiceProviderById);
  *               profilePic:
  *                 type: string
  *                 example: https://example.com/pic.jpg
+ *               days:
+ *                 type: string
+ *                 description: Comma-separated working days (Sat,Sun,Mon,Tue,Wed,Thu,Fri)
+ *                 example: "Sat,Sun,Mon,Tue,Wed"
  *               openedAt:
  *                 type: string
+ *                 description: Opening time in HH:mm format
  *                 example: "09:00"
  *               closedAt:
  *                 type: string
+ *                 description: Closing time in HH:mm format
  *                 example: "18:00"
  *     responses:
  *       201:
@@ -361,11 +367,17 @@ router.post("/providers", authenticate, createServiceProvider);
  *               profilePic:
  *                 type: string
  *                 example: https://example.com/new.jpg
+ *               days:
+ *                 type: string
+ *                 description: Comma-separated working days (Sat,Sun,Mon,Tue,Wed,Thu,Fri)
+ *                 example: "Mon,Tue,Wed,Thu"
  *               openedAt:
  *                 type: string
+ *                 description: Opening time in HH:mm format
  *                 example: "08:00"
  *               closedAt:
  *                 type: string
+ *                 description: Closing time in HH:mm format
  *                 example: "17:00"
  *               status:
  *                 type: string

@@ -83,6 +83,7 @@ model ServiceProvider {
   age              Int?
   address          String?
   profilePic       String?
+  days    String?
   openedAt         String?
   closedAt         String?
 
@@ -149,3 +150,4 @@ model Advertisement {
 
   @@map("advertisements")
 }
+

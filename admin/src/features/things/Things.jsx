@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useTheme } from "../../app/providers/ThemeProvider";
 import { useLang } from "../../app/providers/I18nProvider";
 import {
@@ -57,7 +57,7 @@ const EMPTY_FORM = {
   closedAt: "",
   desc: "",
   image: "",
-  days: "", // stored as comma-separated string e.g. "Sat,Sun,Mon"
+  days: "",
   categoryId: "",
 };
 
@@ -98,6 +98,8 @@ const T = {
     selectDays: "Select working days",
     allDay: "All week",
     noDays: "Days not set",
+    noResults: "No results",
+    searchCategory: "Search category...",
   },
   ar: {
     title: "الأماكن",
@@ -134,6 +136,8 @@ const T = {
     selectDays: "اختر أيام العمل",
     allDay: "كل الأسبوع",
     noDays: "الأيام غير محددة",
+    noResults: "لا نتائج",
+    searchCategory: "ابحث عن فئة...",
   },
 };
 
@@ -157,7 +161,6 @@ function DaysPicker({ value, onChange, lang, isDark }) {
     const next = selected.includes(day)
       ? selected.filter((d) => d !== day)
       : [...selected, day];
-    // keep original order
     onChange(formatDays(ALL_DAYS.filter((d) => next.includes(d))));
   };
 
@@ -255,6 +258,200 @@ function Modal({ open, onClose, title, isDark, children }) {
   );
 }
 
+// ─── CategorySearchInput ───────────────────────────────────────────────────────
+// A reusable searchable dropdown for categories.
+// Props:
+//   value       – currently selected category id (string) or ""
+//   onChange    – (id: string) => void   ← called with "" to clear
+//   isDark      – boolean
+//   t           – translation object
+//   lang        – "en" | "ar"
+//   placeholder – optional override
+function CategorySearchInput({
+  value,
+  onChange,
+  isDark,
+  t,
+  lang,
+  placeholder,
+}) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  // Debounced query sent to the API
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedQuery(query), 300);
+    return () => clearTimeout(id);
+  }, [query]);
+
+  const { data: catData = { categories: [] }, isFetching } = useCategories({
+    search: debouncedQuery || undefined,
+    limit: 30,
+  });
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handler = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  // When value is cleared externally, reset query text
+  useEffect(() => {
+    if (!value) setQuery("");
+  }, [value]);
+
+  const handleSelect = (cat) => {
+    onChange(String(cat.id));
+    setQuery(cat.parentId ? `${cat.name}` : cat.name);
+    setOpen(false);
+  };
+
+  const handleClear = (e) => {
+    e.stopPropagation();
+    onChange("");
+    setQuery("");
+    setOpen(false);
+  };
+
+  const handleInputChange = (e) => {
+    setQuery(e.target.value);
+    onChange(""); // clear selection while typing
+    setOpen(true);
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      {/* Input */}
+      <div
+        className={clsx(
+          "flex items-center gap-2 px-3 py-2.5 rounded-xl border transition-colors cursor-text",
+          open
+            ? isDark
+              ? "border-blue-500 bg-slate-800"
+              : "border-blue-500 bg-white"
+            : isDark
+              ? "border-slate-700 bg-slate-800"
+              : "border-slate-200 bg-white",
+        )}
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        <Tag size={14} className="text-slate-400 shrink-0" />
+        <input
+          type="text"
+          value={query}
+          onChange={handleInputChange}
+          onFocus={() => setOpen(true)}
+          placeholder={placeholder ?? t.allCategories}
+          className="flex-1 bg-transparent outline-none text-sm min-w-0"
+        />
+        {isFetching ? (
+          <Loader2 size={13} className="animate-spin text-slate-400 shrink-0" />
+        ) : query || value ? (
+          <button
+            type="button"
+            onClick={handleClear}
+            className={clsx(
+              "shrink-0 transition-colors",
+              isDark
+                ? "text-slate-500 hover:text-slate-300"
+                : "text-slate-400 hover:text-slate-600",
+            )}
+          >
+            <X size={13} />
+          </button>
+        ) : null}
+      </div>
+
+      {/* Dropdown */}
+      {open && (
+        <div
+          className={clsx(
+            "absolute z-50 mt-1 w-full min-w-[220px] rounded-xl border shadow-xl overflow-hidden",
+            isDark
+              ? "bg-slate-800 border-slate-700"
+              : "bg-white border-slate-200",
+          )}
+        >
+          {catData.categories.length === 0 ? (
+            <p
+              className={clsx(
+                "text-xs px-3 py-3 text-center",
+                isDark ? "text-slate-500" : "text-slate-400",
+              )}
+            >
+              {t.noResults}
+            </p>
+          ) : (
+            <ul className="max-h-56 overflow-y-auto py-1">
+              {catData.categories.map((c) => {
+                const isSelected = String(c.id) === value;
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelect(c)}
+                      className={clsx(
+                        "w-full text-start px-3 py-2 text-sm transition-colors flex items-center gap-2",
+                        isSelected
+                          ? isDark
+                            ? "bg-blue-600/30 text-blue-300"
+                            : "bg-blue-50 text-blue-700"
+                          : isDark
+                            ? "hover:bg-slate-700 text-slate-200"
+                            : "hover:bg-slate-50 text-slate-800",
+                      )}
+                    >
+                      {c.parentId && (
+                        <span
+                          className={clsx(
+                            "text-xs shrink-0",
+                            isDark ? "text-slate-500" : "text-slate-400",
+                          )}
+                        >
+                          ↳
+                        </span>
+                      )}
+                      <span className="truncate">
+                        {c.parent ? (
+                          <>
+                            <span
+                              className={clsx(
+                                "font-normal",
+                                isDark ? "text-slate-400" : "text-slate-500",
+                              )}
+                            >
+                              {c.parent.name} ›{" "}
+                            </span>
+                            {c.name}
+                          </>
+                        ) : (
+                          <span className="font-medium">{c.name}</span>
+                        )}
+                      </span>
+                      {isSelected && (
+                        <span className="ms-auto text-blue-500 text-xs shrink-0">
+                          ✓
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── MAIN PAGE ─────────────────────────────────────────────────────────────────
 export default function ThingsPage() {
   const { theme } = useTheme();
@@ -270,8 +467,6 @@ export default function ThingsPage() {
   const [page, setPage] = useState(1);
 
   const [modal, setModal] = useState(null);
-  // modal = { type: 'create' | 'edit' | 'delete', data?: thing }
-
   const [form, setForm] = useState(EMPTY_FORM);
   const [imageUploading, setImageUploading] = useState(false);
   const [formError, setFormError] = useState("");
@@ -293,8 +488,6 @@ export default function ThingsPage() {
     page,
     limit: 12,
   });
-
-  const { data: catData = { categories: [] } } = useCategories({ limit: 200 });
 
   const createMut = useCreateThing();
   const updateMut = useUpdateThing();
@@ -411,6 +604,7 @@ export default function ThingsPage() {
 
         {/* ── Filters ── */}
         <div className="flex gap-3 mb-6 flex-wrap">
+          {/* Name search */}
           <div
             className={clsx(
               "flex-1 min-w-[200px] flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-colors",
@@ -437,26 +631,17 @@ export default function ThingsPage() {
             )}
           </div>
 
-          <select
+          {/* Category search */}
+          <CategorySearchInput
             value={categoryFilter}
-            onChange={(e) => {
-              setCategoryFilter(e.target.value);
+            onChange={(id) => {
+              setCategoryFilter(id);
               setPage(1);
             }}
-            className={clsx(
-              "px-3 py-2.5 rounded-xl border outline-none text-sm transition-colors",
-              isDark
-                ? "border-slate-700 bg-slate-800 text-slate-100"
-                : "border-slate-200 bg-white text-slate-900",
-            )}
-          >
-            <option value="">{t.allCategories}</option>
-            {catData.categories?.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.parentId ? `  ↳ ${c.name}` : c.name}
-              </option>
-            ))}
-          </select>
+            isDark={isDark}
+            t={t}
+            lang={lang}
+          />
         </div>
 
         {/* ── Grid ── */}
@@ -647,21 +832,17 @@ export default function ThingsPage() {
             />
           </div>
 
-          {/* Category */}
+          {/* Category — searchable inside the modal too */}
           <div>
             <label className={labelCls}>{t.category} *</label>
-            <select
+            <CategorySearchInput
               value={form.categoryId}
-              onChange={setField("categoryId")}
-              className={inputCls}
-            >
-              <option value="">— {t.category} —</option>
-              {catData.categories?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.parentId ? `  ↳ ${c.name}` : c.name}
-                </option>
-              ))}
-            </select>
+              onChange={(id) => setForm((f) => ({ ...f, categoryId: id }))}
+              isDark={isDark}
+              t={t}
+              lang={lang}
+              placeholder={`— ${t.category} —`}
+            />
           </div>
 
           {/* Address */}

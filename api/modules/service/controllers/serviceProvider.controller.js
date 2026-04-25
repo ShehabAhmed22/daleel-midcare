@@ -112,6 +112,7 @@ const createServiceProvider = async (req, res, next) => {
       age,
       address,
       profilePic,
+      days,
       openedAt,
       closedAt,
     } = req.body;
@@ -145,6 +146,7 @@ const createServiceProvider = async (req, res, next) => {
         ...(age && { age: Number(age) }),
         ...(address && { address }),
         ...(profilePic && { profilePic }),
+        ...(days && { days }),
         ...(openedAt && { openedAt }),
         ...(closedAt && { closedAt }),
         status: "PENDING",
@@ -199,6 +201,7 @@ const updateServiceProvider = async (req, res, next) => {
       age,
       address,
       profilePic,
+      days,
       openedAt,
       closedAt,
       // Admin-only
@@ -234,6 +237,7 @@ const updateServiceProvider = async (req, res, next) => {
         ...(age !== undefined && { age: age ? Number(age) : null }),
         ...(address !== undefined && { address }),
         ...(profilePic !== undefined && { profilePic }),
+        ...(days !== undefined && { days }),
         ...(openedAt !== undefined && { openedAt }),
         ...(closedAt !== undefined && { closedAt }),
         // Admin-only fields

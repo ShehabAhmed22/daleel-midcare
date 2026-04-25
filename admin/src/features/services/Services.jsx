@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTheme } from "../../app/providers/ThemeProvider";
 import { useLang } from "../../app/providers/I18nProvider";
 import { useAuth } from "../../app/providers/AuthProvider";
@@ -30,12 +30,50 @@ import {
   Phone,
   MapPin,
   Clock3,
+  Calendar,
+  X,
+  Loader2,
 } from "lucide-react";
 import clsx from "clsx";
 import upload from "../../upload";
 
 // ── Tab keys ───────────────────────────────────────────────────────────────────
 const TABS = ["providers", "types"];
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const ALL_DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"];
+
+const DAY_LABELS = {
+  en: {
+    Sat: "Sat",
+    Sun: "Sun",
+    Mon: "Mon",
+    Tue: "Tue",
+    Wed: "Wed",
+    Thu: "Thu",
+    Fri: "Fri",
+  },
+  ar: {
+    Sat: "سبت",
+    Sun: "أحد",
+    Mon: "اثن",
+    Tue: "ثلاث",
+    Wed: "أربع",
+    Thu: "خميس",
+    Fri: "جمعة",
+  },
+};
+
+// ── Day helpers ────────────────────────────────────────────────────────────────
+const parseDays = (str) =>
+  str
+    ? str
+        .split(",")
+        .map((d) => d.trim())
+        .filter(Boolean)
+    : [];
+
+const formatDays = (arr) => arr.join(",");
 
 // ── Empty forms ────────────────────────────────────────────────────────────────
 const EMPTY_TYPE_FORM = { name: "", image: "" };
@@ -48,6 +86,7 @@ const EMPTY_PROVIDER_FORM = {
   age: "",
   address: "",
   profilePic: "",
+  days: "",
   openedAt: "",
   closedAt: "",
 };
@@ -85,6 +124,247 @@ const extractMeta = (res) => {
   return {};
 };
 
+// ─── DaysPicker ───────────────────────────────────────────────────────────────
+function DaysPicker({ value, onChange, lang, isDark }) {
+  const selected = parseDays(value);
+  const labels = DAY_LABELS[lang] ?? DAY_LABELS.en;
+
+  const toggle = (day) => {
+    const next = selected.includes(day)
+      ? selected.filter((d) => d !== day)
+      : [...selected, day];
+    onChange(formatDays(ALL_DAYS.filter((d) => next.includes(d))));
+  };
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {ALL_DAYS.map((day) => {
+        const active = selected.includes(day);
+        return (
+          <button
+            key={day}
+            type="button"
+            onClick={() => toggle(day)}
+            className={clsx(
+              "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all select-none",
+              active
+                ? "bg-blue-500 border-blue-500 text-white shadow-sm shadow-blue-500/30"
+                : isDark
+                  ? "border-slate-600 bg-slate-700 text-slate-300 hover:border-blue-500/50"
+                  : "border-slate-300 bg-slate-50 text-slate-600 hover:border-blue-400",
+            )}
+          >
+            {labels[day]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── DaysBadge (display only) ─────────────────────────────────────────────────
+function DaysBadge({ days, lang, isDark }) {
+  const list = parseDays(days);
+  if (!list.length) return null;
+  const labels = DAY_LABELS[lang] ?? DAY_LABELS.en;
+  const isFullWeek = list.length === 7;
+
+  return (
+    <span
+      className={clsx(
+        "inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium",
+        isDark
+          ? "bg-violet-600/20 text-violet-300"
+          : "bg-violet-100 text-violet-700",
+      )}
+    >
+      <Calendar size={10} />
+      {isFullWeek
+        ? lang === "ar"
+          ? "كل الأسبوع"
+          : "All week"
+        : list.map((d) => labels[d]).join(" · ")}
+    </span>
+  );
+}
+
+// ─── CategorySearchInput ───────────────────────────────────────────────────────
+function CategorySearchInput({ value, onChange, isDark, lang, placeholder }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedQuery(query), 300);
+    return () => clearTimeout(id);
+  }, [query]);
+
+  const { data: catData = {}, isFetching } = useCategories({
+    search: debouncedQuery || undefined,
+    limit: 30,
+  });
+
+  const categories = catData.categories ?? catData.data ?? [];
+
+  // Close on outside click
+  useEffect(() => {
+    const handler = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  // Reset query when value cleared externally
+  useEffect(() => {
+    if (!value) setQuery("");
+  }, [value]);
+
+  const handleSelect = (cat) => {
+    onChange(String(cat.id));
+    setQuery(cat.name);
+    setOpen(false);
+  };
+
+  const handleClear = (e) => {
+    e.stopPropagation();
+    onChange("");
+    setQuery("");
+    setOpen(false);
+  };
+
+  const handleInputChange = (e) => {
+    setQuery(e.target.value);
+    onChange("");
+    setOpen(true);
+  };
+
+  const noResults = lang === "ar" ? "لا نتائج" : "No results";
+  const allCategoriesLabel = lang === "ar" ? "كل الفئات" : "All Categories";
+
+  return (
+    <div ref={ref} className="relative">
+      <div
+        className={clsx(
+          "flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors cursor-text text-sm",
+          open
+            ? isDark
+              ? "border-blue-500 bg-slate-700"
+              : "border-blue-500 bg-white"
+            : isDark
+              ? "border-slate-600 bg-slate-700 text-slate-100"
+              : "border-slate-300 bg-slate-50 text-slate-900",
+        )}
+        onClick={() => setOpen(true)}
+      >
+        <Tag size={13} className="text-slate-400 shrink-0" />
+        <input
+          type="text"
+          value={query}
+          onChange={handleInputChange}
+          onFocus={() => setOpen(true)}
+          placeholder={placeholder ?? allCategoriesLabel}
+          className="flex-1 bg-transparent outline-none text-sm min-w-0"
+        />
+        {isFetching ? (
+          <Loader2 size={13} className="animate-spin text-slate-400 shrink-0" />
+        ) : query || value ? (
+          <button type="button" onClick={handleClear} className="shrink-0">
+            <X
+              size={13}
+              className={
+                isDark
+                  ? "text-slate-500 hover:text-slate-300"
+                  : "text-slate-400 hover:text-slate-600"
+              }
+            />
+          </button>
+        ) : null}
+      </div>
+
+      {open && (
+        <div
+          className={clsx(
+            "absolute z-50 mt-1 w-full min-w-[200px] rounded-xl border shadow-xl overflow-hidden",
+            isDark
+              ? "bg-slate-800 border-slate-700"
+              : "bg-white border-slate-200",
+          )}
+        >
+          {categories.length === 0 ? (
+            <p
+              className={clsx(
+                "text-xs px-3 py-3 text-center",
+                isDark ? "text-slate-500" : "text-slate-400",
+              )}
+            >
+              {noResults}
+            </p>
+          ) : (
+            <ul className="max-h-56 overflow-y-auto py-1">
+              {categories.map((c) => {
+                const isSelected = String(c.id) === value;
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelect(c)}
+                      className={clsx(
+                        "w-full text-start px-3 py-2 text-sm transition-colors flex items-center gap-2",
+                        isSelected
+                          ? isDark
+                            ? "bg-blue-600/30 text-blue-300"
+                            : "bg-blue-50 text-blue-700"
+                          : isDark
+                            ? "hover:bg-slate-700 text-slate-200"
+                            : "hover:bg-slate-50 text-slate-800",
+                      )}
+                    >
+                      {c.parentId && (
+                        <span
+                          className={clsx(
+                            "text-xs shrink-0",
+                            isDark ? "text-slate-500" : "text-slate-400",
+                          )}
+                        >
+                          ↳
+                        </span>
+                      )}
+                      <span className="truncate">
+                        {c.parent ? (
+                          <>
+                            <span
+                              className={clsx(
+                                "font-normal",
+                                isDark ? "text-slate-400" : "text-slate-500",
+                              )}
+                            >
+                              {c.parent.name} ›{" "}
+                            </span>
+                            {c.name}
+                          </>
+                        ) : (
+                          <span className="font-medium">{c.name}</span>
+                        )}
+                      </span>
+                      {isSelected && (
+                        <span className="ms-auto text-blue-500 text-xs shrink-0">
+                          ✓
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ServicesPage() {
   const { theme } = useTheme();
   const { lang } = useLang();
@@ -99,7 +379,7 @@ export default function ServicesPage() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState(""); // PENDING | ACCEPTED | REJECTED
+  const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
 
   // ── Modals — Service Type ──────────────────────────────────────────────────
@@ -115,7 +395,7 @@ export default function ServicesPage() {
   const [providerPicUploading, setProviderPicUploading] = useState(false);
 
   // ── Delete confirm ─────────────────────────────────────────────────────────
-  const [deleteConfirm, setDeleteConfirm] = useState(null); // { type, id }
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
 
   // ── Queries ────────────────────────────────────────────────────────────────
   const { data: typesRaw, isLoading: typesLoading } = useServiceTypes({
@@ -145,9 +425,6 @@ export default function ServicesPage() {
   const providersMeta = extractMeta(providersRaw);
 
   // ── Select data ────────────────────────────────────────────────────────────
-  const { data: catRaw = {} } = useCategories({ limit: 100 });
-  const categories = catRaw.categories ?? catRaw.data ?? [];
-
   const { data: allTypesRaw } = useServiceTypes({ limit: 100 });
   const allTypes = extractList(allTypesRaw);
 
@@ -207,6 +484,8 @@ export default function ServicesPage() {
       profilePic: lang === "ar" ? "صورة الملف الشخصي" : "Profile Picture",
       openedAt: lang === "ar" ? "وقت الفتح" : "Opens At",
       closedAt: lang === "ar" ? "وقت الإغلاق" : "Closes At",
+      days: lang === "ar" ? "أيام العمل" : "Working Days",
+      workingHours: lang === "ar" ? "ساعات العمل" : "Working Hours",
     })[key] ?? key;
 
   // ── Helpers ────────────────────────────────────────────────────────────────
@@ -276,6 +555,7 @@ export default function ServicesPage() {
         age: sp.age ? String(sp.age) : "",
         address: sp.address ?? "",
         profilePic: sp.profilePic ?? "",
+        days: sp.days ?? "",
         openedAt: sp.openedAt ?? "",
         closedAt: sp.closedAt ?? "",
       });
@@ -436,6 +716,7 @@ export default function ServicesPage() {
         {/* ── Filters ── */}
         {activeTab === "providers" && (
           <div className="flex flex-wrap gap-3 mb-6">
+            {/* Name search */}
             <input
               value={search}
               onChange={(e) => {
@@ -450,26 +731,20 @@ export default function ServicesPage() {
                   : "border-slate-300 bg-slate-50 text-slate-900",
               )}
             />
-            <select
+
+            {/* Category — searchable ─────────────────────────────────── */}
+            <CategorySearchInput
               value={categoryFilter}
-              onChange={(e) => {
-                setCategoryFilter(e.target.value);
+              onChange={(id) => {
+                setCategoryFilter(id);
                 resetPage();
               }}
-              className={clsx(
-                "px-3 py-2 rounded-lg border outline-none text-sm",
-                isDark
-                  ? "border-slate-600 bg-slate-800 text-slate-100"
-                  : "border-slate-300 bg-slate-50 text-slate-900",
-              )}
-            >
-              <option value="">{t("allCategories")}</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.parentId ? `  ↳ ${c.name}` : c.name}
-                </option>
-              ))}
-            </select>
+              isDark={isDark}
+              lang={lang}
+              placeholder={t("allCategories")}
+            />
+
+            {/* Service type select */}
             <select
               value={typeFilter}
               onChange={(e) => {
@@ -490,6 +765,7 @@ export default function ServicesPage() {
                 </option>
               ))}
             </select>
+
             {isAdmin && (
               <select
                 value={statusFilter}
@@ -661,7 +937,7 @@ export default function ServicesPage() {
                         : "border-slate-100 hover:bg-slate-50",
                     )}
                   >
-                    {/* Name + user + phone */}
+                    {/* Name + meta */}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         {sp.profilePic ? (
@@ -720,6 +996,16 @@ export default function ServicesPage() {
                             >
                               <Clock3 size={9} /> {sp.openedAt} – {sp.closedAt}
                             </p>
+                          )}
+                          {/* ── Days badge in the row ── */}
+                          {sp.days && (
+                            <div className="mt-1">
+                              <DaysBadge
+                                days={sp.days}
+                                lang={lang}
+                                isDark={isDark}
+                              />
+                            </div>
                           )}
                         </div>
                       </div>
@@ -1105,24 +1391,18 @@ export default function ServicesPage() {
               </select>
             </div>
 
-            {/* Category */}
+            {/* Category — searchable ─────────────────────────────────── */}
             <div>
               <label className={labelCls}>{t("category")} *</label>
-              <select
+              <CategorySearchInput
                 value={providerForm.categoryId}
-                onChange={(e) =>
-                  setProviderForm((f) => ({ ...f, categoryId: e.target.value }))
+                onChange={(id) =>
+                  setProviderForm((f) => ({ ...f, categoryId: id }))
                 }
-                className={inputCls}
-                required
-              >
-                <option value="">— {t("category")} —</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.parentId ? `  ↳ ${c.name}` : c.name}
-                  </option>
-                ))}
-              </select>
+                isDark={isDark}
+                lang={lang}
+                placeholder={`— ${t("category")} —`}
+              />
             </div>
 
             {/* Phone */}
@@ -1188,29 +1468,75 @@ export default function ServicesPage() {
               </div>
             </div>
 
-            {/* Hours */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={labelCls}>{t("openedAt")}</label>
-                <input
-                  type="time"
-                  value={providerForm.openedAt}
-                  onChange={(e) =>
-                    setProviderForm((f) => ({ ...f, openedAt: e.target.value }))
-                  }
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className={labelCls}>{t("closedAt")}</label>
-                <input
-                  type="time"
-                  value={providerForm.closedAt}
-                  onChange={(e) =>
-                    setProviderForm((f) => ({ ...f, closedAt: e.target.value }))
-                  }
-                  className={inputCls}
-                />
+            {/* Working Days ──────────────────────────────────────────── */}
+            <div>
+              <label className={labelCls}>
+                <span className="flex items-center gap-1.5">
+                  <Calendar size={14} />
+                  {t("days")}
+                </span>
+              </label>
+              <DaysPicker
+                value={providerForm.days}
+                onChange={(val) =>
+                  setProviderForm((f) => ({ ...f, days: val }))
+                }
+                lang={lang}
+                isDark={isDark}
+              />
+            </div>
+
+            {/* Working Hours ─────────────────────────────────────────── */}
+            <div>
+              <label className={labelCls}>
+                <span className="flex items-center gap-1.5">
+                  <Clock3 size={14} />
+                  {t("workingHours")}
+                </span>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p
+                    className={clsx(
+                      "text-xs mb-1",
+                      isDark ? "text-slate-400" : "text-slate-500",
+                    )}
+                  >
+                    {t("openedAt")}
+                  </p>
+                  <input
+                    type="time"
+                    value={providerForm.openedAt}
+                    onChange={(e) =>
+                      setProviderForm((f) => ({
+                        ...f,
+                        openedAt: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <p
+                    className={clsx(
+                      "text-xs mb-1",
+                      isDark ? "text-slate-400" : "text-slate-500",
+                    )}
+                  >
+                    {t("closedAt")}
+                  </p>
+                  <input
+                    type="time"
+                    value={providerForm.closedAt}
+                    onChange={(e) =>
+                      setProviderForm((f) => ({
+                        ...f,
+                        closedAt: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
               </div>
             </div>
 
