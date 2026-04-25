@@ -42,7 +42,7 @@ export default function CategoriesPage() {
 
   // ── API Hooks ──────────────────────────────────────────────────────────
   const { data = { categories: [], pagination: {} }, isLoading } =
-    useCategories({ search, page, limit: 10 });
+    useCategories({ search, page, limit: 600 });
   const createMutation = useCreateCategory();
   const updateMutation = useUpdateCategory();
   const deleteMutation = useDeleteCategory();
