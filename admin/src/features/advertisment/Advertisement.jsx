@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useTheme } from "../../app/providers/ThemeProvider";
 import { useLang } from "../../app/providers/I18nProvider";
 import {
@@ -27,6 +27,7 @@ import {
   ChevronRight,
   ToggleLeft,
   ToggleRight,
+  ChevronDown,
 } from "lucide-react";
 import clsx from "clsx";
 import upload from "../../upload";
@@ -63,8 +64,8 @@ const T = {
     required: "Title is required",
     page: "Page",
     of: "of",
-    selectThing: "Select a Thing",
-    selectProvider: "Select a Provider",
+    selectThing: "Search things...",
+    selectProvider: "Search providers...",
     filterAll: "All",
     filterActive: "Active",
     filterInactive: "Inactive",
@@ -74,6 +75,7 @@ const T = {
     colActions: "Actions",
     createdAt: "Created",
     standalone: "Standalone",
+    noResults: "No results found",
   },
   ar: {
     title: "الإعلانات",
@@ -105,8 +107,8 @@ const T = {
     required: "العنوان مطلوب",
     page: "الصفحة",
     of: "من",
-    selectThing: "اختر مكاناً",
-    selectProvider: "اختر مزود خدمة",
+    selectThing: "ابحث عن مكان...",
+    selectProvider: "ابحث عن مزود خدمة...",
     filterAll: "الكل",
     filterActive: "النشطة",
     filterInactive: "المعطلة",
@@ -116,6 +118,7 @@ const T = {
     colActions: "إجراءات",
     createdAt: "تاريخ الإنشاء",
     standalone: "مستقل",
+    noResults: "لا توجد نتائج",
   },
 };
 
@@ -124,10 +127,202 @@ const EMPTY_FORM = {
   desc: "",
   image: "",
   isActive: true,
-  linkType: "none", // "none" | "thing" | "provider"
+  linkType: "none",
   thingId: "",
   serviceProviderId: "",
 };
+
+// ─── SearchableSelect ──────────────────────────────────────────────────────────
+function SearchableSelect({ options, value, onChange, placeholder, isDark }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const containerRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const selected = options.find((o) => String(o.id) === String(value));
+
+  const filtered = query.trim()
+    ? options.filter((o) => o.name.toLowerCase().includes(query.toLowerCase()))
+    : options;
+
+  // Close on outside click
+  useEffect(() => {
+    const handler = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+        setQuery("");
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const handleOpen = () => {
+    setOpen(true);
+    setQuery("");
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const handleSelect = (id) => {
+    onChange(id);
+    setOpen(false);
+    setQuery("");
+  };
+
+  const handleClear = (e) => {
+    e.stopPropagation();
+    onChange("");
+    setOpen(false);
+    setQuery("");
+  };
+
+  const triggerCls = clsx(
+    "w-full flex items-center justify-between px-3 py-2 rounded-lg border",
+    "outline-none transition-colors text-sm cursor-pointer select-none",
+    isDark
+      ? "border-slate-600 bg-slate-700/60 text-slate-100 hover:border-blue-500"
+      : "border-slate-300 bg-slate-50 text-slate-900 hover:border-blue-500",
+    open && (isDark ? "border-blue-500" : "border-blue-500"),
+  );
+
+  const dropdownCls = clsx(
+    "absolute z-50 mt-1 w-full rounded-xl border shadow-xl overflow-hidden",
+    isDark ? "bg-slate-800 border-slate-600" : "bg-white border-slate-200",
+  );
+
+  const searchInputCls = clsx(
+    "w-full px-3 py-2 text-sm outline-none border-b",
+    isDark
+      ? "bg-slate-800 border-slate-600 text-slate-100 placeholder-slate-500"
+      : "bg-white border-slate-200 text-slate-900 placeholder-slate-400",
+  );
+
+  const optionCls = (isActive) =>
+    clsx(
+      "flex items-center gap-2 px-3 py-2 text-sm cursor-pointer transition-colors",
+      isActive
+        ? isDark
+          ? "bg-blue-600/20 text-blue-300"
+          : "bg-blue-50 text-blue-700"
+        : isDark
+          ? "text-slate-200 hover:bg-slate-700"
+          : "text-slate-800 hover:bg-slate-50",
+    );
+
+  return (
+    <div ref={containerRef} className="relative">
+      {/* Trigger */}
+      <div className={triggerCls} onClick={handleOpen}>
+        <span
+          className={clsx(
+            "truncate",
+            !selected && (isDark ? "text-slate-500" : "text-slate-400"),
+          )}
+        >
+          {selected ? selected.name : placeholder}
+        </span>
+        <div className="flex items-center gap-1 shrink-0">
+          {selected && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className={clsx(
+                "p-0.5 rounded transition-colors",
+                isDark
+                  ? "text-slate-400 hover:text-slate-200"
+                  : "text-slate-400 hover:text-slate-700",
+              )}
+            >
+              <X size={13} />
+            </button>
+          )}
+          <ChevronDown
+            size={14}
+            className={clsx(
+              "transition-transform",
+              isDark ? "text-slate-400" : "text-slate-400",
+              open && "rotate-180",
+            )}
+          />
+        </div>
+      </div>
+
+      {/* Dropdown */}
+      {open && (
+        <div className={dropdownCls}>
+          {/* Search input */}
+          <div className="flex items-center gap-2 px-3">
+            <Search
+              size={13}
+              className={isDark ? "text-slate-500" : "text-slate-400"}
+            />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={placeholder}
+              className={searchInputCls}
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery("")}>
+                <X
+                  size={12}
+                  className={isDark ? "text-slate-400" : "text-slate-400"}
+                />
+              </button>
+            )}
+          </div>
+
+          {/* Options list */}
+          <div className="max-h-48 overflow-y-auto">
+            {filtered.length === 0 ? (
+              <p
+                className={clsx(
+                  "text-center py-4 text-xs",
+                  isDark ? "text-slate-500" : "text-slate-400",
+                )}
+              >
+                No results found
+              </p>
+            ) : (
+              filtered.map((o) => (
+                <div
+                  key={o.id}
+                  className={optionCls(String(o.id) === String(value))}
+                  onClick={() => handleSelect(String(o.id))}
+                >
+                  {o.image || o.profilePic ? (
+                    <img
+                      src={o.image || o.profilePic}
+                      className="w-6 h-6 rounded-md object-cover shrink-0"
+                      alt=""
+                    />
+                  ) : (
+                    <div
+                      className={clsx(
+                        "w-6 h-6 rounded-md flex items-center justify-center text-xs font-semibold shrink-0",
+                        isDark
+                          ? "bg-slate-600 text-slate-300"
+                          : "bg-slate-200 text-slate-600",
+                      )}
+                    >
+                      {o.name?.[0]?.toUpperCase()}
+                    </div>
+                  )}
+                  <span className="truncate">{o.name}</span>
+                  {String(o.id) === String(value) && (
+                    <span className="ml-auto text-blue-500 text-xs">✓</span>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ─── Modal ─────────────────────────────────────────────────────────────────────
 function Modal({ open, onClose, title, isDark, children }) {
@@ -273,7 +468,7 @@ export default function AdvertisementsPage() {
   // ── Filters / pagination ───────────────────────────────────────────────────
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [activeFilter, setActiveFilter] = useState("all"); // "all"|"true"|"false"
+  const [activeFilter, setActiveFilter] = useState("all");
   const [page, setPage] = useState(1);
 
   const handleSearch = useCallback((val) => {
@@ -297,17 +492,21 @@ export default function AdvertisementsPage() {
       search: debouncedSearch || undefined,
       isActive: activeFilter === "all" ? undefined : activeFilter,
       page,
-      limit: 10,
+      limit: 20,
     });
 
-  // Load things & providers for the form selects
-  const { data: thingsData = { things: [] } } = useThings({ limit: 200 });
+  const { data: thingsData = { things: [] } } = useThings({ limit: 900 });
   const { data: providersData = { serviceProviders: [] } } =
-    useServiceProviders({ limit: 200 });
+    useServiceProviders({ limit: 900 });
 
   const createMut = useCreateAdvertisement();
   const updateMut = useUpdateAdvertisement();
   const deleteMut = useDeleteAdvertisement();
+
+  // ── Normalize list data ────────────────────────────────────────────────────
+  const thList = thingsData?.things ?? thingsData?.data ?? [];
+  const providerList =
+    providersData?.serviceProviders ?? providersData?.data ?? [];
 
   // ── Open modals ────────────────────────────────────────────────────────────
   const openCreate = () => {
@@ -407,9 +606,6 @@ export default function AdvertisementsPage() {
   const setField = (k) => (e) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const thList = thingsData.things ?? [];
-  const providerList = providersData.data ?? [];
-
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <div
@@ -446,7 +642,6 @@ export default function AdvertisementsPage() {
 
         {/* ── Toolbar ── */}
         <div className="flex gap-3 mb-5 flex-wrap items-center">
-          {/* Search */}
           <div
             className={clsx(
               "flex-1 min-w-[200px] flex items-center gap-2 px-4 py-2.5 rounded-xl border",
@@ -470,7 +665,6 @@ export default function AdvertisementsPage() {
             )}
           </div>
 
-          {/* Status filter tabs */}
           <div
             className={clsx(
               "flex rounded-xl border overflow-hidden text-sm font-medium",
@@ -510,7 +704,6 @@ export default function AdvertisementsPage() {
             isDark ? "border-slate-700" : "border-slate-200",
           )}
         >
-          {/* Table header */}
           <div
             className={clsx(
               "grid grid-cols-[2fr_1.5fr_80px_1fr_100px] gap-4 px-5 py-3 text-xs font-semibold uppercase tracking-wider",
@@ -526,7 +719,6 @@ export default function AdvertisementsPage() {
             <span className="text-center">{t.colActions}</span>
           </div>
 
-          {/* Rows */}
           {isLoading ? (
             <div
               className={clsx(
@@ -568,8 +760,7 @@ export default function AdvertisementsPage() {
                 <div
                   key={ad.id}
                   className={clsx(
-                    "grid grid-cols-[2fr_1.5fr_80px_1fr_100px] gap-4 px-5 py-4 items-center",
-                    "transition-colors",
+                    "grid grid-cols-[2fr_1.5fr_80px_1fr_100px] gap-4 px-5 py-4 items-center transition-colors",
                     idx !== data.advertisements.length - 1 &&
                       (isDark
                         ? "border-b border-slate-800"
@@ -612,10 +803,8 @@ export default function AdvertisementsPage() {
                     </div>
                   </div>
 
-                  {/* Linked to */}
                   <LinkedBadge ad={ad} isDark={isDark} t={t} />
 
-                  {/* Status toggle display */}
                   <div>
                     <span
                       className={clsx(
@@ -638,7 +827,6 @@ export default function AdvertisementsPage() {
                     </span>
                   </div>
 
-                  {/* Created at */}
                   <p
                     className={clsx(
                       "text-xs",
@@ -651,7 +839,6 @@ export default function AdvertisementsPage() {
                     )}
                   </p>
 
-                  {/* Actions */}
                   <div className="flex items-center justify-center gap-1">
                     <button
                       onClick={() => openEdit(ad)}
@@ -885,36 +1072,28 @@ export default function AdvertisementsPage() {
               ))}
             </div>
 
-            {/* Thing select */}
+            {/* ✅ Searchable Thing select */}
             {form.linkType === "thing" && (
-              <select
+              <SearchableSelect
+                options={thList}
                 value={form.thingId}
-                onChange={setField("thingId")}
-                className={inputCls}
-              >
-                <option value="">— {t.selectThing} —</option>
-                {thList.map((th) => (
-                  <option key={th.id} value={th.id}>
-                    {th.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm((f) => ({ ...f, thingId: val }))}
+                placeholder={t.selectThing}
+                isDark={isDark}
+              />
             )}
 
-            {/* ✅ Provider select — uses useServiceProviders hook */}
+            {/* ✅ Searchable Provider select */}
             {form.linkType === "provider" && (
-              <select
+              <SearchableSelect
+                options={providerList}
                 value={form.serviceProviderId}
-                onChange={setField("serviceProviderId")}
-                className={inputCls}
-              >
-                <option value="">— {t.selectProvider} —</option>
-                {providerList.map((sp) => (
-                  <option key={sp.id} value={sp.id}>
-                    {sp.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) =>
+                  setForm((f) => ({ ...f, serviceProviderId: val }))
+                }
+                placeholder={t.selectProvider}
+                isDark={isDark}
+              />
             )}
           </div>
 

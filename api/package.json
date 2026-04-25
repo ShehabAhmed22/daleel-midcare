@@ -1,9 +1,9 @@
 {
-  "name": "library-api",
+  "name": "Hazem-Hospital-API",
   "version": "1.0.0",
-  "description": "Library API built with Bun, Express, and Prisma",
+  "description": "Hazem-Hosbital API built with Npm, Express, and Prisma",
   "main": "server.js",
-  "author": "MosTaFa Abdulrahman",
+  "author": "Elbasha Companey",
   "license": "ISC",
   "scripts": {
     "start": "node server.js",

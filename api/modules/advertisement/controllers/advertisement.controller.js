@@ -6,10 +6,35 @@ const { Pagination } = require("../../../utils/pagination");
 // ─── shared include ────────────────────────────────────────────────────────────
 const adInclude = {
   thing: {
-    select: { id: true, name: true, image: true, address: true },
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      openedAt: true,
+      closedAt: true,
+      desc: true,
+      image: true,
+      days: true,
+      isActive: true,
+      createdAt: true,
+    },
   },
   serviceProvider: {
-    select: { id: true, name: true, profilePic: true, phoneNumber: true },
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      isActive: true,
+      phoneNumber: true,
+      whatsPhoneNumber: true,
+      age: true,
+      address: true,
+      profilePic: true,
+      days: true,
+      openedAt: true,
+      closedAt: true,
+      createdAt: true,
+    },
   },
 };
 

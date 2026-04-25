@@ -19,6 +19,7 @@ import {
   User,
   Search,
   RefreshCw,
+  Upload,
 } from "lucide-react";
 import {
   useRootCategories,
@@ -27,8 +28,9 @@ import {
   useUpdateCategory,
   useDeleteCategory,
 } from "../categories/category.query";
+import upload from "../../upload";
 
-// ─── i18n translations object (inline, no extra file needed) ──────────────────
+// ─── i18n ──────────────────────────────────────────────────────────────────────
 const translations = {
   en: {
     title: "Categories",
@@ -45,7 +47,7 @@ const translations = {
     createCategory: "Create Category",
     name: "Name",
     description: "Description",
-    imageUrl: "Image URL",
+    image: "Image",
     parentCategory: "Parent Category",
     save: "Save",
     cancel: "Cancel",
@@ -57,6 +59,9 @@ const translations = {
     noItems: "Nothing here yet",
     refresh: "Refresh",
     required: "Name is required",
+    uploading: "Uploading...",
+    clickUpload: "Click to upload image",
+    removeImage: "Remove",
   },
   ar: {
     title: "الفئات",
@@ -73,7 +78,7 @@ const translations = {
     createCategory: "إنشاء فئة",
     name: "الاسم",
     description: "الوصف",
-    imageUrl: "رابط الصورة",
+    image: "الصورة",
     parentCategory: "الفئة الأم",
     save: "حفظ",
     cancel: "إلغاء",
@@ -85,10 +90,13 @@ const translations = {
     noItems: "لا يوجد شيء هنا بعد",
     refresh: "تحديث",
     required: "الاسم مطلوب",
+    uploading: "جاري الرفع...",
+    clickUpload: "انقر لرفع صورة",
+    removeImage: "إزالة",
   },
 };
 
-// ─── Small helpers ─────────────────────────────────────────────────────────────
+// ─── Helpers ───────────────────────────────────────────────────────────────────
 const Avatar = ({ src, name, size = 36 }) => {
   if (src)
     return (
@@ -103,7 +111,7 @@ const Avatar = ({ src, name, size = 36 }) => {
     <div
       style={{ width: size, height: size }}
       className="rounded-lg flex items-center justify-center text-xs font-bold shrink-0
-        bg-[var(--accent)] text-[var(--accent-fg)]"
+        bg-[var(--accent)] text-white"
     >
       {name?.[0]?.toUpperCase() ?? "?"}
     </div>
@@ -127,31 +135,181 @@ const Badge = ({ count, label, icon: Icon, color = "default" }) => {
   );
 };
 
+const ActionBtn = ({ icon: Icon, color, onClick, title }) => {
+  const colors = {
+    emerald:
+      "hover:bg-emerald-500/15 hover:text-emerald-400 text-[var(--muted)]",
+    blue: "hover:bg-blue-500/15 hover:text-blue-400 text-[var(--muted)]",
+    red: "hover:bg-red-500/15 hover:text-red-400 text-[var(--muted)]",
+  };
+  return (
+    <button
+      title={title}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className={`p-1.5 rounded-lg transition ${colors[color]}`}
+    >
+      <Icon size={14} />
+    </button>
+  );
+};
+
 // ─── Modal ─────────────────────────────────────────────────────────────────────
-function Modal({ open, onClose, title, children }) {
+function Modal({ open, onClose, title, isDark, children }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div className="absolute inset-0 bg-black/70" onClick={onClose} />
+      {/* Panel — fully opaque, never transparent */}
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      <div
-        className="relative z-10 w-full max-w-md rounded-2xl border border-[var(--border)]
-        bg-[var(--card)] shadow-2xl p-6 animate-in"
+        className="relative z-10 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden"
+        style={{
+          backgroundColor: isDark ? "#1e2736" : "#ffffff",
+          border: isDark ? "1px solid #2d3a4f" : "1px solid #e2e8f0",
+        }}
       >
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-lg font-semibold text-[var(--text)]">{title}</h2>
+        {/* Modal header */}
+        <div
+          className="flex items-center justify-between px-6 py-4 border-b"
+          style={{
+            borderColor: isDark ? "#2d3a4f" : "#e2e8f0",
+            backgroundColor: isDark ? "#1a2133" : "#f8fafc",
+          }}
+        >
+          <h2
+            className="text-base font-semibold"
+            style={{ color: isDark ? "#e8eaf0" : "#1e293b" }}
+          >
+            {title}
+          </h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-[var(--hover)] text-[var(--muted)]
-              hover:text-[var(--text)] transition-colors"
+            className="p-1.5 rounded-lg transition-colors"
+            style={{ color: isDark ? "#6b7280" : "#64748b" }}
+            onMouseEnter={(e) =>
+              (e.currentTarget.style.backgroundColor = isDark
+                ? "rgba(255,255,255,0.08)"
+                : "rgba(0,0,0,0.06)")
+            }
+            onMouseLeave={(e) =>
+              (e.currentTarget.style.backgroundColor = "transparent")
+            }
           >
             <X size={18} />
           </button>
         </div>
-        {children}
+        {/* Modal body */}
+        <div className="p-6">{children}</div>
       </div>
+    </div>
+  );
+}
+
+// ─── Image Upload Field ────────────────────────────────────────────────────────
+function ImageUploadField({ value, onChange, t, isDark }) {
+  const [uploading, setUploading] = useState(false);
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploading(true);
+      const url = await upload(file);
+      if (url) onChange(url);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploading(false);
+      // reset input so same file can be re-selected
+      e.target.value = "";
+    }
+  };
+
+  const inputId = `cat-img-${Math.random().toString(36).slice(2)}`;
+
+  return (
+    <div>
+      <label
+        className="block text-sm font-medium mb-1.5"
+        style={{ color: isDark ? "#9ca3af" : "#475569" }}
+      >
+        {t.image}
+      </label>
+
+      {/* Preview */}
+      {value && (
+        <div className="mb-3 flex items-end gap-3">
+          <img
+            src={value}
+            alt="preview"
+            className="w-full h-36 rounded-xl object-cover"
+            style={{
+              border: `2px solid ${isDark ? "#3b82f6" : "#3b82f6"}`,
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+            style={{
+              backgroundColor: isDark
+                ? "rgba(239,68,68,0.15)"
+                : "rgba(239,68,68,0.1)",
+              color: isDark ? "#f87171" : "#dc2626",
+            }}
+          >
+            {t.removeImage}
+          </button>
+        </div>
+      )}
+
+      {/* Upload trigger */}
+      <input
+        type="file"
+        accept="image/*"
+        id={inputId}
+        className="hidden"
+        onChange={handleFile}
+        disabled={uploading}
+      />
+      <label
+        htmlFor={inputId}
+        className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl
+          border-2 border-dashed cursor-pointer transition-colors text-sm select-none"
+        style={{
+          borderColor: isDark ? "#374151" : "#cbd5e1",
+          color: isDark ? "#6b7280" : "#64748b",
+          opacity: uploading ? 0.6 : 1,
+          cursor: uploading ? "not-allowed" : "pointer",
+        }}
+        onMouseEnter={(e) => {
+          if (!uploading) {
+            e.currentTarget.style.borderColor = "#3b82f6";
+            e.currentTarget.style.backgroundColor = isDark
+              ? "rgba(59,130,246,0.08)"
+              : "rgba(59,130,246,0.05)";
+          }
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.borderColor = isDark ? "#374151" : "#cbd5e1";
+          e.currentTarget.style.backgroundColor = "transparent";
+        }}
+      >
+        {uploading ? (
+          <>
+            <Loader2 size={16} className="animate-spin" />
+            {t.uploading}
+          </>
+        ) : (
+          <>
+            <Upload size={16} />
+            {t.clickUpload}
+          </>
+        )}
+      </label>
     </div>
   );
 }
@@ -164,6 +322,7 @@ function CategoryForm({
   loading,
   t,
   parentLabel,
+  isDark,
 }) {
   const [form, setForm] = useState({
     name: initial.name ?? "",
@@ -184,61 +343,83 @@ function CategoryForm({
     onSubmit(form);
   };
 
+  const inputStyle = {
+    backgroundColor: isDark ? "#111827" : "#f8fafc",
+    borderColor: isDark ? "#2d3a4f" : "#e2e8f0",
+    color: isDark ? "#e8eaf0" : "#1e293b",
+  };
+
+  const labelStyle = {
+    color: isDark ? "#9ca3af" : "#475569",
+  };
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {parentLabel && (
-        <div className="px-3 py-2 rounded-lg bg-[var(--accent)]/10 text-[var(--accent)] text-sm">
+        <div
+          className="px-3 py-2 rounded-lg text-sm"
+          style={{
+            backgroundColor: isDark
+              ? "rgba(59,130,246,0.12)"
+              : "rgba(59,130,246,0.08)",
+            color: "#3b82f6",
+          }}
+        >
           {t.parentCategory}: <strong>{parentLabel}</strong>
         </div>
       )}
+
+      {/* Name */}
       <div>
-        <label className="block text-sm font-medium text-[var(--muted)] mb-1">
+        <label className="block text-sm font-medium mb-1.5" style={labelStyle}>
           {t.name} *
         </label>
         <input
-          className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--input)]
-            text-[var(--text)] placeholder-[var(--muted)] focus:outline-none focus:ring-2
-            focus:ring-[var(--accent)] transition"
+          className="w-full px-3 py-2 rounded-lg border outline-none transition text-sm
+            focus:ring-2 focus:ring-blue-500/40"
+          style={inputStyle}
           value={form.name}
           onChange={set("name")}
           placeholder={t.name}
         />
         {error && <p className="text-red-400 text-xs mt-1">{error}</p>}
       </div>
+
+      {/* Description */}
       <div>
-        <label className="block text-sm font-medium text-[var(--muted)] mb-1">
+        <label className="block text-sm font-medium mb-1.5" style={labelStyle}>
           {t.description}
         </label>
         <textarea
           rows={3}
-          className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--input)]
-            text-[var(--text)] placeholder-[var(--muted)] focus:outline-none focus:ring-2
-            focus:ring-[var(--accent)] transition resize-none"
+          className="w-full px-3 py-2 rounded-lg border outline-none transition text-sm resize-none
+            focus:ring-2 focus:ring-blue-500/40"
+          style={inputStyle}
           value={form.desc}
           onChange={set("desc")}
           placeholder={t.description}
         />
       </div>
-      <div>
-        <label className="block text-sm font-medium text-[var(--muted)] mb-1">
-          {t.imageUrl}
-        </label>
-        <input
-          className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--input)]
-            text-[var(--text)] placeholder-[var(--muted)] focus:outline-none focus:ring-2
-            focus:ring-[var(--accent)] transition"
-          value={form.image}
-          onChange={set("image")}
-          placeholder="https://..."
-        />
-      </div>
+
+      {/* Image Upload */}
+      <ImageUploadField
+        value={form.image}
+        onChange={(url) => setForm((f) => ({ ...f, image: url }))}
+        t={t}
+        isDark={isDark}
+      />
+
+      {/* Actions */}
       <div className="flex gap-3 pt-2">
         <button
           type="submit"
           disabled={loading}
           className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl
-            bg-[var(--accent)] text-[var(--accent-fg)] font-semibold hover:opacity-90
-            transition disabled:opacity-50"
+            font-semibold transition disabled:opacity-50"
+          style={{
+            backgroundColor: "#3b82f6",
+            color: "#fff",
+          }}
         >
           {loading && <Loader2 size={16} className="animate-spin" />}
           {t.save}
@@ -246,8 +427,12 @@ function CategoryForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 py-2.5 rounded-xl border border-[var(--border)]
-            text-[var(--text)] hover:bg-[var(--hover)] transition font-medium"
+          className="flex-1 py-2.5 rounded-xl font-medium transition"
+          style={{
+            backgroundColor: isDark ? "#252d3d" : "#f1f5f9",
+            color: isDark ? "#e8eaf0" : "#1e293b",
+            border: `1px solid ${isDark ? "#2d3a4f" : "#e2e8f0"}`,
+          }}
         >
           {t.cancel}
         </button>
@@ -257,12 +442,15 @@ function CategoryForm({
 }
 
 // ─── Delete Confirm ────────────────────────────────────────────────────────────
-function DeleteConfirm({ name, onConfirm, onCancel, loading, t }) {
+function DeleteConfirm({ name, onConfirm, onCancel, loading, t, isDark }) {
   return (
     <div className="space-y-4">
       <div className="flex gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/20">
         <AlertTriangle size={20} className="text-red-400 shrink-0 mt-0.5" />
-        <p className="text-sm text-[var(--text)]">
+        <p
+          className="text-sm"
+          style={{ color: isDark ? "#e8eaf0" : "#1e293b" }}
+        >
           {t.confirmDelete} <strong>"{name}"</strong>? {t.cannotUndo}
         </p>
       </div>
@@ -278,8 +466,12 @@ function DeleteConfirm({ name, onConfirm, onCancel, loading, t }) {
         </button>
         <button
           onClick={onCancel}
-          className="flex-1 py-2.5 rounded-xl border border-[var(--border)]
-            text-[var(--text)] hover:bg-[var(--hover)] transition font-medium"
+          className="flex-1 py-2.5 rounded-xl font-medium transition"
+          style={{
+            backgroundColor: isDark ? "#252d3d" : "#f1f5f9",
+            color: isDark ? "#e8eaf0" : "#1e293b",
+            border: `1px solid ${isDark ? "#2d3a4f" : "#e2e8f0"}`,
+          }}
         >
           {t.cancel}
         </button>
@@ -324,7 +516,6 @@ function ExpandedPanel({
   const { children = [], things = [], serviceProviders = [] } = data ?? {};
   const hasAnything =
     children.length || things.length || serviceProviders.length;
-
   const indent = depth * 20;
 
   return (
@@ -333,7 +524,6 @@ function ExpandedPanel({
         <p className="text-[var(--muted)] text-xs py-3 px-4">{t.noItems}</p>
       )}
 
-      {/* ── Sub-categories ── */}
       {children.map((child) => (
         <div key={child.id}>
           <div
@@ -405,7 +595,6 @@ function ExpandedPanel({
         </div>
       ))}
 
-      {/* ── Things ── */}
       {things.length > 0 && (
         <div style={{ paddingLeft: indent + 16 }} className="py-1">
           <p className="text-xs font-semibold text-[var(--muted)] uppercase tracking-wider mb-1 flex items-center gap-1">
@@ -428,11 +617,7 @@ function ExpandedPanel({
                 )}
               </div>
               <span
-                className={`text-xs px-2 py-0.5 rounded-full ${
-                  thing.isActive
-                    ? "bg-emerald-500/10 text-emerald-400"
-                    : "bg-[var(--badge-bg)] text-[var(--muted)]"
-                }`}
+                className={`text-xs px-2 py-0.5 rounded-full ${thing.isActive ? "bg-emerald-500/10 text-emerald-400" : "bg-[var(--badge-bg)] text-[var(--muted)]"}`}
               >
                 {thing.isActive ? t.active : t.inactive}
               </span>
@@ -441,7 +626,6 @@ function ExpandedPanel({
         </div>
       )}
 
-      {/* ── Service Providers ── */}
       {serviceProviders.length > 0 && (
         <div style={{ paddingLeft: indent + 16 }} className="py-1">
           <p className="text-xs font-semibold text-[var(--muted)] uppercase tracking-wider mb-1 flex items-center gap-1">
@@ -464,13 +648,7 @@ function ExpandedPanel({
                 )}
               </div>
               <span
-                className={`text-xs px-2 py-0.5 rounded-full ${
-                  sp.status === "ACCEPTED"
-                    ? "bg-emerald-500/10 text-emerald-400"
-                    : sp.status === "PENDING"
-                      ? "bg-amber-500/10 text-amber-400"
-                      : "bg-red-500/10 text-red-400"
-                }`}
+                className={`text-xs px-2 py-0.5 rounded-full ${sp.status === "ACCEPTED" ? "bg-emerald-500/10 text-emerald-400" : sp.status === "PENDING" ? "bg-amber-500/10 text-amber-400" : "bg-red-500/10 text-red-400"}`}
               >
                 {sp.status}
               </span>
@@ -482,38 +660,12 @@ function ExpandedPanel({
   );
 }
 
-// ─── Small action button ───────────────────────────────────────────────────────
-const ActionBtn = ({ icon: Icon, color, onClick, title }) => {
-  const colors = {
-    emerald:
-      "hover:bg-emerald-500/15 hover:text-emerald-400 text-[var(--muted)]",
-    blue: "hover:bg-blue-500/15 hover:text-blue-400 text-[var(--muted)]",
-    red: "hover:bg-red-500/15 hover:text-red-400 text-[var(--muted)]",
-  };
-  return (
-    <button
-      title={title}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      className={`p-1.5 rounded-lg transition ${colors[color]}`}
-    >
-      <Icon size={14} />
-    </button>
-  );
-};
-
 // ─── Root Category Row ─────────────────────────────────────────────────────────
 function RootCategoryRow({ category, t, onAddSub, onEdit, onDelete }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div
-      className="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden
-      shadow-sm hover:shadow-md transition-shadow"
-    >
-      {/* Header row */}
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-sm hover:shadow-md transition-shadow">
       <div
         className="flex items-center gap-3 px-4 py-3.5 cursor-pointer group hover:bg-[var(--hover)] transition"
         onClick={() => setExpanded((v) => !v)}
@@ -574,7 +726,6 @@ function RootCategoryRow({ category, t, onAddSub, onEdit, onDelete }) {
         </div>
       </div>
 
-      {/* Expanded panel */}
       {expanded && (
         <ExpandedPanel
           categoryId={category.id}
@@ -589,38 +740,33 @@ function RootCategoryRow({ category, t, onAddSub, onEdit, onDelete }) {
   );
 }
 
-// ─── MAIN DASHBOARD ───────────────────────────────────────────────────────────
+// ─── MAIN PAGE ─────────────────────────────────────────────────────────────────
 function Medicine() {
   const { theme, toggleTheme } = useTheme();
   const { lang, toggleLang } = useLang();
+  const isDark = theme === "dark";
   const t = translations[lang] ?? translations.en;
   const isRtl = lang === "ar";
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
-  // Debounce search
   const handleSearch = useCallback((val) => {
     setSearch(val);
     clearTimeout(window.__searchTimer);
     window.__searchTimer = setTimeout(() => setDebouncedSearch(val), 400);
   }, []);
 
-  // Modal state
   const [modal, setModal] = useState(null);
-  // modal = { type: 'create' | 'edit' | 'delete' | 'addSub', data?: {} }
-
   const openCreate = () => setModal({ type: "create" });
   const openEdit = (cat) => setModal({ type: "edit", data: cat });
   const openDelete = (cat) => setModal({ type: "delete", data: cat });
   const openAddSub = (parent) => setModal({ type: "addSub", data: parent });
   const closeModal = () => setModal(null);
 
-  const {
-    data: roots = [],
-    isLoading,
-    refetch,
-  } = useRootCategories(debouncedSearch ? { search: debouncedSearch } : {});
+  const { data: roots = [], isLoading } = useRootCategories(
+    debouncedSearch ? { search: debouncedSearch } : {},
+  );
 
   const createMut = useCreateCategory();
   const updateMut = useUpdateCategory();
@@ -630,17 +776,14 @@ function Medicine() {
     await createMut.mutateAsync(form);
     closeModal();
   };
-
   const handleAddSub = async (form) => {
     await createMut.mutateAsync({ ...form, parentId: modal.data.id });
     closeModal();
   };
-
   const handleEdit = async (form) => {
     await updateMut.mutateAsync({ id: modal.data.id, ...form });
     closeModal();
   };
-
   const handleDelete = async () => {
     await deleteMut.mutateAsync(modal.data.id);
     closeModal();
@@ -648,63 +791,39 @@ function Medicine() {
 
   return (
     <>
-      {/* ── CSS Variables (theme) ── */}
       <style>{`
-        :root {
-          --accent: #3b82f6;
-          --accent-fg: #fff;
-        }
+        :root { --accent: #3b82f6; --accent-fg: #fff; }
         .theme-dark {
-          --bg: #0f1117;
-          --surface: #161b27;
-          --card: #1a2133;
-          --border: #252d3d;
-          --text: #e8eaf0;
-          --muted: #6b7280;
-          --hover: rgba(255,255,255,0.04);
-          --input: #1a2133;
-          --badge-bg: rgba(255,255,255,0.07);
-          --badge-text: #9ca3af;
+          --bg: #0f1117; --surface: #161b27; --card: #1a2133;
+          --border: #252d3d; --text: #e8eaf0; --muted: #6b7280;
+          --hover: rgba(255,255,255,0.04); --input: #1a2133;
+          --badge-bg: rgba(255,255,255,0.07); --badge-text: #9ca3af;
         }
         .theme-light {
-          --bg: #f0f4f8;
-          --surface: #ffffff;
-          --card: #ffffff;
-          --border: #e2e8f0;
-          --text: #1e293b;
-          --muted: #64748b;
-          --hover: rgba(0,0,0,0.03);
-          --input: #f8fafc;
-          --badge-bg: rgba(0,0,0,0.06);
-          --badge-text: #64748b;
+          --bg: #f0f4f8; --surface: #ffffff; --card: #ffffff;
+          --border: #e2e8f0; --text: #1e293b; --muted: #64748b;
+          --hover: rgba(0,0,0,0.03); --input: #f8fafc;
+          --badge-bg: rgba(0,0,0,0.06); --badge-text: #64748b;
         }
-        @keyframes animIn {
-          from { opacity: 0; transform: scale(0.96) translateY(8px); }
-          to   { opacity: 1; transform: scale(1) translateY(0); }
-        }
-        .animate-in { animation: animIn 0.2s ease forwards; }
       `}</style>
 
       <div
         className={`min-h-screen bg-[var(--bg)] transition-colors duration-300
-          ${theme === "dark" ? "theme-dark" : "theme-light"}
-          ${isRtl ? "rtl" : "ltr"}`}
+          ${isDark ? "theme-dark" : "theme-light"}`}
         dir={isRtl ? "rtl" : "ltr"}
       >
         <div className="max-w-5xl mx-auto px-4 py-8">
           {/* ── Top Bar ── */}
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-[var(--accent)]/10">
-                <Layers size={22} className="text-[var(--accent)]" />
+              <div className="p-2 rounded-xl bg-blue-500/10">
+                <Layers size={22} className="text-blue-500" />
               </div>
               <h1 className="text-2xl font-bold text-[var(--text)]">
                 {t.title}
               </h1>
             </div>
-
             <div className="flex items-center gap-2">
-              {/* Lang toggle */}
               <button
                 onClick={toggleLang}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border)]
@@ -714,21 +833,17 @@ function Medicine() {
                 <Globe size={15} />
                 {lang === "ar" ? "EN" : "ع"}
               </button>
-
-              {/* Theme toggle */}
               <button
                 onClick={toggleTheme}
                 className="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)]
                   text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition"
               >
-                {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+                {isDark ? <Sun size={16} /> : <Moon size={16} />}
               </button>
-
-              {/* Add Category */}
               <button
                 onClick={openCreate}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent)]
-                  text-white font-semibold hover:opacity-90 transition shadow-lg shadow-blue-500/20 text-sm"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-500
+                  text-white font-semibold hover:bg-blue-600 transition shadow-lg shadow-blue-500/20 text-sm"
               >
                 <Plus size={16} />
                 {t.addCategory}
@@ -749,7 +864,7 @@ function Medicine() {
               placeholder={t.search}
               className="w-full py-3 rounded-xl border border-[var(--border)] bg-[var(--card)]
                 text-[var(--text)] placeholder-[var(--muted)] focus:outline-none focus:ring-2
-                focus:ring-[var(--accent)] transition text-sm"
+                focus:ring-blue-500/40 transition text-sm"
               style={{
                 [isRtl ? "paddingRight" : "paddingLeft"]: 42,
                 [isRtl ? "paddingLeft" : "paddingRight"]: 16,
@@ -757,7 +872,7 @@ function Medicine() {
             />
           </div>
 
-          {/* ── Category List ── */}
+          {/* ── List ── */}
           {isLoading ? (
             <div className="flex items-center justify-center py-24 text-[var(--muted)]">
               <Loader2 size={28} className="animate-spin" />
@@ -772,7 +887,7 @@ function Medicine() {
               <button
                 onClick={openCreate}
                 className="mt-4 flex items-center gap-2 mx-auto px-4 py-2 rounded-xl
-                  bg-[var(--accent)] text-white text-sm font-medium hover:opacity-90 transition"
+                  bg-blue-500 text-white text-sm font-medium hover:bg-blue-600 transition"
               >
                 <Plus size={14} /> {t.addCategory}
               </button>
@@ -794,30 +909,32 @@ function Medicine() {
         </div>
       </div>
 
-      {/* ── Modals ── */}
-
-      {/* Create root category */}
+      {/* ── Create Modal ── */}
       <Modal
         open={modal?.type === "create"}
         onClose={closeModal}
         title={t.createCategory}
+        isDark={isDark}
       >
         <CategoryForm
           t={t}
+          isDark={isDark}
           loading={createMut.isPending}
           onSubmit={handleCreate}
           onCancel={closeModal}
         />
       </Modal>
 
-      {/* Add sub-category */}
+      {/* ── Add Sub Modal ── */}
       <Modal
         open={modal?.type === "addSub"}
         onClose={closeModal}
         title={t.addSubCategory}
+        isDark={isDark}
       >
         <CategoryForm
           t={t}
+          isDark={isDark}
           loading={createMut.isPending}
           parentLabel={modal?.data?.name}
           onSubmit={handleAddSub}
@@ -825,14 +942,16 @@ function Medicine() {
         />
       </Modal>
 
-      {/* Edit category */}
+      {/* ── Edit Modal ── */}
       <Modal
         open={modal?.type === "edit"}
         onClose={closeModal}
         title={t.editCategory}
+        isDark={isDark}
       >
         <CategoryForm
           t={t}
+          isDark={isDark}
           initial={modal?.data ?? {}}
           loading={updateMut.isPending}
           onSubmit={handleEdit}
@@ -840,15 +959,17 @@ function Medicine() {
         />
       </Modal>
 
-      {/* Delete confirm */}
+      {/* ── Delete Modal ── */}
       <Modal
         open={modal?.type === "delete"}
         onClose={closeModal}
         title={t.deleteCategory}
+        isDark={isDark}
       >
         <DeleteConfirm
           name={modal?.data?.name}
           t={t}
+          isDark={isDark}
           loading={deleteMut.isPending}
           onConfirm={handleDelete}
           onCancel={closeModal}
