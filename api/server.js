@@ -19,6 +19,7 @@ const serviceRoute = require("./modules/service/routes/service.route");
 const thingRoute = require("./modules/thing/routes/thing.route");
 const authRoute = require("./modules/auth/routes/auth.route");
 const advertisementRoute = require("./modules/advertisement/routes/advertisement.route");
+const reviewsRoute = require("./modules/review/routes/review.route");
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -73,6 +74,7 @@ app.use("/api/categories", categoryRoute);
 app.use("/api/services", serviceRoute);
 app.use("/api/things", thingRoute);
 app.use("/api/advertisements", advertisementRoute);
+app.use("/api/reviews", reviewsRoute);
 
 // ── Swagger JSON (dynamic server URL) ────────────────────────────────────────
 app.get("/api-docs/swagger.json", (req, res) => {

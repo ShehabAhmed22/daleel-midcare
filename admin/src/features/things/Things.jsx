@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import upload from "../../upload";
+import ReviewsSection from "../review/ReviewsSection";
+import { useAuth } from "../../app/providers/AuthProvider";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const ALL_DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -456,6 +458,7 @@ function CategorySearchInput({
 export default function ThingsPage() {
   const { theme } = useTheme();
   const { lang } = useLang();
+  const { user: currentUser } = useAuth();
   const isDark = theme === "dark";
   const t = T[lang] ?? T.en;
   const isRtl = lang === "ar";
@@ -675,15 +678,24 @@ export default function ThingsPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {data.things.map((thing) => (
-              <ThingCard
-                key={thing.id}
-                thing={thing}
-                isDark={isDark}
-                lang={lang}
-                t={t}
-                onEdit={() => openEdit(thing)}
-                onDelete={() => openDelete(thing)}
-              />
+              <>
+                <ThingCard
+                  key={thing.id}
+                  thing={thing}
+                  isDark={isDark}
+                  lang={lang}
+                  t={t}
+                  onEdit={() => openEdit(thing)}
+                  onDelete={() => openDelete(thing)}
+                />
+
+                <ReviewsSection
+                  thingId={thing.id}
+                  isDark={isDark}
+                  lang={lang}
+                  currentUser={currentUser}
+                />
+              </>
             ))}
           </div>
         )}

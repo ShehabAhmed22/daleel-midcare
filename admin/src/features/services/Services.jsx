@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import upload from "../../upload";
+import ReviewsSection from "../review/ReviewsSection";
 
 // ── Tab keys ───────────────────────────────────────────────────────────────────
 const TABS = ["providers", "types"];
@@ -1127,6 +1128,13 @@ export default function ServicesPage() {
                         </button>
                       )}
                     </div>
+
+                    <ReviewsSection
+                      serviceProviderId={sp.id}
+                      isDark={isDark}
+                      lang={lang}
+                      currentUser={me}
+                    />
                   </div>
                 );
               })}

@@ -40,6 +40,9 @@ model User {
   passwordResetOTPs PasswordResetOTP[]
   otpAttempts       OtpAttempt[]
 
+// Review
+  reviews Review[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -129,6 +132,7 @@ model ServiceProvider {
   category   Category @relation(fields: [categoryId], references: [id])
 
   advertisements Advertisement[]
+  reviews Review[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -155,6 +159,7 @@ model Thing {
   category   Category @relation(fields: [categoryId], references: [id])
 
   advertisements Advertisement[]
+  reviews Review[]
 
   @@map("things")
 }
@@ -182,3 +187,27 @@ model Advertisement {
   @@map("advertisements")
 }
 
+
+
+model Review {
+  id      Int    @id @default(autoincrement())
+  rating  Int    // 1–5
+  desc    String?
+  image   String?
+ 
+  // ── author (every user can review) ──
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+ 
+  // ── optional targets ──
+  thingId Int?
+  thing   Thing? @relation(fields: [thingId], references: [id])
+ 
+  serviceProviderId Int?
+  serviceProvider   ServiceProvider? @relation(fields: [serviceProviderId], references: [id])
+ 
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+ 
+  @@map("reviews")
+}
