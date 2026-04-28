@@ -22,8 +22,6 @@ const advertisementRoute = require("./modules/advertisement/routes/advertisement
 
 const app = express();
 const PORT = process.env.PORT || 8080;
-const PROD_URL = "https://hospital-admin-lemon.vercel.app";
-const IS_PROD = process.env.NODE_ENV === "production";
 
 // ── Load Swagger Spec ─────────────────────────────────────────────────────────
 let swaggerDocument;
@@ -68,7 +66,7 @@ const corsOptions = {
   preflightContinue: false,
   optionsSuccessStatus: 204,
 };
-app.options("*", cors(corsOptions)); // <-- Add this line
+app.options("/{*path}", cors(corsOptions));
 app.use(cors(corsOptions));
 
 // ── Health Check ──────────────────────────────────────────────────────────────
