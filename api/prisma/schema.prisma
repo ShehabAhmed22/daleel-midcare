@@ -36,9 +36,40 @@ model User {
   // 🔁 ONE USER → MANY PROVIDERS
   serviceProviders ServiceProvider[]
 
+// OTP
+  passwordResetOTPs PasswordResetOTP[]
+  otpAttempts       OtpAttempt[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+
+model PasswordResetOTP {
+  id        Int      @id @default(autoincrement())
+  otpHash   String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  @@map("password_reset_otps")
+}
+model OtpAttempt {
+  id        Int      @id @default(autoincrement())
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  @@map("otp_attempts")
+}
+
+
+
 
 model Category {
   id       Int     @id @default(autoincrement())

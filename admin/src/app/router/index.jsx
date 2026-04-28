@@ -7,6 +7,7 @@ import ProtectedRoute from "./ProtectedRoute";
 // Pages
 import Login from "../../features/auth/Login";
 import Register from "../../features/auth/Register";
+import ForgotPassword from "../../features/auth/ForgotPassword ";
 import Dashboard from "../../features/dashboard/Dashboard";
 import Categories from "../../features/categories/Categories";
 import Users from "../../features/users/Users";
@@ -20,6 +21,7 @@ export const router = createBrowserRouter([
   // ── Public (no layout) ────────────────────────────────────────────────────
   { path: "/login", element: <Login /> },
   { path: "/register", element: <Register /> },
+  { path: "/forgot-password", element: <ForgotPassword /> },
 
   // ── Protected (with Sidebar + Navbar) ─────────────────────────────────────
   {

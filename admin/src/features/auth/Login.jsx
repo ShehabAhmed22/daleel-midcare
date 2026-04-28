@@ -160,6 +160,15 @@ export default function Login() {
             </form>
 
             <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
+              <Link
+                to="/forgot-password"
+                className="text-red-600 dark:text-red-400 hover:underline text-sm"
+              >
+                Forgot password?
+              </Link>
+            </p>
+
+            <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
               Don't have an account?{" "}
               <Link
                 to="/register"

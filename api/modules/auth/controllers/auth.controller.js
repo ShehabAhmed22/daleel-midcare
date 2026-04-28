@@ -1,15 +1,55 @@
 const prisma = require("../../../config/db");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
+const AfricasTalking = require("africastalking");
 
 // ─────────────────────────────────────────────────────────────
-// Generate JWT
+// Africa's Talking SMS
+// SANDBOX (free): AT_USERNAME=sandbox
+// PRODUCTION:     AT_USERNAME=your_app_name
 // ─────────────────────────────────────────────────────────────
-const generateToken = (userId) => {
-  return jwt.sign({ userId }, process.env.JWT_SECRET, {
+const at = AfricasTalking({
+  username: process.env.AT_USERNAME,
+  apiKey: process.env.AT_API_KEY,
+});
+
+const sms = at.SMS;
+
+const sendOTP = async (phoneNumber, otp) => {
+  // Auto-normalize Egyptian numbers: 01012345678 → +201012345678
+  let normalized = phoneNumber.trim();
+  if (normalized.startsWith("01") && normalized.length === 11) {
+    normalized = "+20" + normalized.slice(1);
+  } else if (!normalized.startsWith("+")) {
+    normalized = "+" + normalized;
+  }
+
+  const response = await sms.send({
+    to: [normalized],
+    message: `[Msa7ly] Your OTP is: ${otp}. Valid for 10 minutes. Do not share it.`,
+  });
+
+  const recipient = response.SMSMessageData?.Recipients?.[0];
+  if (recipient && recipient.status !== "Success") {
+    throw new Error(
+      `SMS failed: ${recipient.status} — ${recipient.statusCode}`,
+    );
+  }
+
+  return response;
+};
+
+// ─────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────
+const generateToken = (userId) =>
+  jwt.sign({ userId }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN,
   });
-};
+
+const OTP_EXPIRY_MINUTES = 10;
+const generateOTP = () => crypto.randomInt(100000, 999999).toString();
 
 // ─────────────────────────────────────────────────────────────
 // Register
@@ -18,44 +58,30 @@ const register = async (req, res) => {
   try {
     const { username, password, phoneNumber, typeofUser, role } = req.body;
 
-    if (!username || !password || !phoneNumber || !role) {
+    if (!username || !password || !phoneNumber || !role)
       return res.status(400).json({
         error:
           "All fields are required (username, password, phoneNumber, role)",
       });
-    }
 
-    // validate role
-    const allowedRoles = ["USER", "SERVICE_PROVIDER"];
-    if (!allowedRoles.includes(role)) {
+    if (!["USER", "SERVICE_PROVIDER"].includes(role))
       return res.status(400).json({
         error: "role must be either USER or SERVICE_PROVIDER",
       });
-    }
 
-    const existingUsername = await prisma.user.findUnique({
-      where: { username },
-    });
-    if (existingUsername) {
+    if (await prisma.user.findUnique({ where: { username } }))
       return res.status(400).json({ error: "Username already exists" });
-    }
 
-    const existingPhone = await prisma.user.findUnique({
-      where: { phoneNumber },
-    });
-    if (existingPhone) {
+    if (await prisma.user.findUnique({ where: { phoneNumber } }))
       return res.status(400).json({ error: "Phone number already registered" });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await prisma.user.create({
       data: {
         username,
-        password: hashedPassword,
+        password: await bcrypt.hash(password, 10),
         phoneNumber,
         typeofUser: typeofUser || "NORMAL",
-        role, // ← now taken from request
+        role,
       },
       select: {
         id: true,
@@ -67,18 +93,15 @@ const register = async (req, res) => {
       },
     });
 
-    const token = generateToken(user.id);
-
-    res.status(201).json({
+    return res.status(201).json({
       message: "User registered successfully",
       user,
-      token,
+      token: generateToken(user.id),
     });
-  } catch (error) {
-    res.status(500).json({
-      error: "Registration failed",
-      details: error.message,
-    });
+  } catch (err) {
+    return res
+      .status(500)
+      .json({ error: "Registration failed", details: err.message });
   }
 };
 
@@ -89,28 +112,18 @@ const login = async (req, res) => {
   try {
     const { phoneNumber, password } = req.body;
 
-    if (!phoneNumber || !password) {
+    if (!phoneNumber || !password)
       return res
         .status(400)
         .json({ error: "phoneNumber and password are required" });
-    }
 
-    const user = await prisma.user.findUnique({
-      where: { phoneNumber },
-    });
+    const user = await prisma.user.findUnique({ where: { phoneNumber } });
+    if (!user) return res.status(404).json({ error: "User not found" });
 
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
+    if (!(await bcrypt.compare(password, user.password)))
       return res.status(401).json({ error: "Wrong password" });
-    }
 
-    const token = generateToken(user.id);
-
-    res.status(200).json({
+    return res.status(200).json({
       message: "Login successful",
       user: {
         id: user.id,
@@ -121,14 +134,12 @@ const login = async (req, res) => {
         serviceProvider: user.serviceProvider ?? null,
         createdAt: user.createdAt,
       },
-      token,
+      token: generateToken(user.id),
     });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({
-      error: "Login failed",
-      details: error.message,
-    });
+  } catch (err) {
+    return res
+      .status(500)
+      .json({ error: "Login failed", details: err.message });
   }
 };
 
@@ -138,9 +149,9 @@ const login = async (req, res) => {
 const logout = async (req, res) => {
   try {
     res.clearCookie("token");
-    res.status(200).json({ message: "Logged out successfully" });
-  } catch (error) {
-    res.status(500).json({ error: "Logout failed" });
+    return res.status(200).json({ message: "Logged out successfully" });
+  } catch {
+    return res.status(500).json({ error: "Logout failed" });
   }
 };
 
@@ -163,48 +174,187 @@ const getProfile = async (req, res) => {
         createdAt: true,
       },
     });
-
     if (!user) return res.status(404).json({ error: "User not found" });
-
-    res.status(200).json({ user });
-  } catch (error) {
-    res
+    return res.status(200).json({ user });
+  } catch (err) {
+    return res
       .status(500)
-      .json({ error: "Get profile failed", details: error.message });
+      .json({ error: "Get profile failed", details: err.message });
   }
 };
 
 // ─────────────────────────────────────────────────────────────
-// Change Password
+// Forgot Password — Step 1
+// ✅ Checks phone number belongs to a registered user
+// ✅ Sends real OTP SMS via Africa's Talking
+// ✅ Throttle: 1 OTP per 2 minutes
 // ─────────────────────────────────────────────────────────────
-const changePassword = async (req, res) => {
+const forgotPassword = async (req, res) => {
   try {
-    const { oldPassword, newPassword } = req.body;
+    const { phoneNumber } = req.body;
 
-    if (!oldPassword || !newPassword) {
-      return res
-        .status(400)
-        .json({ error: "oldPassword and newPassword are required" });
-    }
+    if (!phoneNumber)
+      return res.status(400).json({ error: "phoneNumber is required" });
 
-    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+    const user = await prisma.user.findUnique({ where: { phoneNumber } });
 
-    const isMatch = await bcrypt.compare(oldPassword, user.password);
-    if (!isMatch) {
-      return res.status(401).json({ error: "Old password is incorrect" });
-    }
+    // Always 200 — prevents phone number enumeration
+    if (!user)
+      return res.status(200).json({
+        message: "If this number is registered, an OTP has been sent.",
+      });
 
-    const hashed = await bcrypt.hash(newPassword, 10);
-    await prisma.user.update({
-      where: { id: req.user.id },
-      data: { password: hashed },
+    // Throttle: 1 OTP per 2 minutes
+    const recentOtp = await prisma.passwordResetOTP.findFirst({
+      where: {
+        userId: user.id,
+        used: false,
+        createdAt: { gte: new Date(Date.now() - 2 * 60 * 1000) },
+      },
     });
 
-    res.status(200).json({ message: "Password changed successfully" });
-  } catch (error) {
-    res
+    if (recentOtp)
+      return res.status(429).json({
+        error: "Wait 2 minutes before requesting another OTP.",
+      });
+
+    // Invalidate all previous OTPs
+    await prisma.passwordResetOTP.updateMany({
+      where: { userId: user.id, used: false },
+      data: { used: true },
+    });
+
+    const otp = generateOTP();
+
+    await prisma.passwordResetOTP.create({
+      data: {
+        userId: user.id,
+        otpHash: await bcrypt.hash(otp, 10),
+        expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
+      },
+    });
+
+    await sendOTP(phoneNumber, otp);
+
+    return res.status(200).json({
+      message: "If this number is registered, an OTP has been sent.",
+    });
+  } catch (err) {
+    console.error("forgotPassword error:", err);
+    return res
       .status(500)
-      .json({ error: "Change password failed", details: error.message });
+      .json({ error: "Server error", details: err.message });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// Verify OTP — Step 2
+// ✅ Brute-force protected (5 attempts → 15 min lockout)
+// ✅ Returns short-lived resetToken (5 min, purpose-locked)
+// ─────────────────────────────────────────────────────────────
+const verifyOTP = async (req, res) => {
+  try {
+    const { phoneNumber, otp } = req.body;
+
+    if (!phoneNumber || !otp)
+      return res
+        .status(400)
+        .json({ error: "phoneNumber and otp are required" });
+
+    if (!/^\d{6}$/.test(otp))
+      return res.status(400).json({ error: "OTP must be 6 digits" });
+
+    const user = await prisma.user.findUnique({ where: { phoneNumber } });
+    if (!user)
+      return res.status(400).json({ error: "Invalid OTP or phone number" });
+
+    const failures = await prisma.otpAttempt.count({
+      where: {
+        userId: user.id,
+        success: false,
+        createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) },
+      },
+    });
+
+    if (failures >= 5)
+      return res.status(429).json({
+        error: "Too many failed attempts. Try again in 15 minutes.",
+      });
+
+    const record = await prisma.passwordResetOTP.findFirst({
+      where: { userId: user.id, used: false, expiresAt: { gte: new Date() } },
+      orderBy: { createdAt: "desc" },
+    });
+
+    const isValid = record && (await bcrypt.compare(otp, record.otpHash));
+
+    await prisma.otpAttempt.create({
+      data: { userId: user.id, success: !!isValid },
+    });
+
+    if (!isValid)
+      return res.status(400).json({ error: "Invalid or expired OTP" });
+
+    await prisma.passwordResetOTP.update({
+      where: { id: record.id },
+      data: { used: true },
+    });
+
+    const resetToken = jwt.sign(
+      { userId: user.id, purpose: "password_reset" },
+      process.env.JWT_SECRET,
+      { expiresIn: "5m" },
+    );
+
+    return res.status(200).json({ message: "OTP verified.", resetToken });
+  } catch (err) {
+    console.error("verifyOTP error:", err);
+    return res
+      .status(500)
+      .json({ error: "Server error", details: err.message });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// Reset Password — Step 3
+// ─────────────────────────────────────────────────────────────
+const resetPassword = async (req, res) => {
+  try {
+    const { resetToken, newPassword } = req.body;
+
+    if (!resetToken || !newPassword)
+      return res
+        .status(400)
+        .json({ error: "resetToken and newPassword are required" });
+
+    if (newPassword.length < 6)
+      return res
+        .status(400)
+        .json({ error: "Password must be at least 6 characters" });
+
+    let decoded;
+    try {
+      decoded = jwt.verify(resetToken, process.env.JWT_SECRET);
+    } catch {
+      return res
+        .status(401)
+        .json({ error: "Reset token is invalid or expired" });
+    }
+
+    if (decoded.purpose !== "password_reset")
+      return res.status(401).json({ error: "Invalid token purpose" });
+
+    await prisma.user.update({
+      where: { id: decoded.userId },
+      data: { password: await bcrypt.hash(newPassword, 10) },
+    });
+
+    return res.status(200).json({ message: "Password reset successfully." });
+  } catch (err) {
+    console.error("resetPassword error:", err);
+    return res
+      .status(500)
+      .json({ error: "Server error", details: err.message });
   }
 };
 
@@ -213,5 +363,7 @@ module.exports = {
   login,
   logout,
   getProfile,
-  changePassword,
+  forgotPassword,
+  verifyOTP,
+  resetPassword,
 };
