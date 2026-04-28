@@ -42,14 +42,33 @@ app.use(cookieParser());
 app.use(helmet({ contentSecurityPolicy: false }));
 
 const corsOptions = {
-  origin: ["http://localhost:5173", "http://localhost:5174", PROD_URL],
-  methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
+  origin: function (origin, callback) {
+    const allowedOrigins = [
+      "http://localhost:5173",
+      "http://localhost:5174",
+      "https://hospital-admin-lemon.vercel.app",
+    ];
+
+    // Allow requests with no origin (mobile apps, curl, Postman)
+    // AND allow any vercel preview deployments
+    if (
+      !origin ||
+      allowedOrigins.includes(origin) ||
+      origin.endsWith(".vercel.app")
+    ) {
+      callback(null, true);
+    } else {
+      callback(new Error("Not allowed by CORS"));
+    }
+  },
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "Cookie"],
   exposedHeaders: ["Set-Cookie"],
   credentials: true,
   preflightContinue: false,
   optionsSuccessStatus: 204,
 };
+app.options("*", cors(corsOptions)); // <-- Add this line
 app.use(cors(corsOptions));
 
 // ── Health Check ──────────────────────────────────────────────────────────────
