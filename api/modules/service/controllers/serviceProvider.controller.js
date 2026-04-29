@@ -99,7 +99,6 @@ const getMyServiceProviders = async (req, res, next) => {
 
 // ─────────────────────────────────────────────────────────────
 // CREATE  (any authenticated user — unlimited providers per user)
-// First provider → upgrade role to SERVICE_PROVIDER
 // ─────────────────────────────────────────────────────────────
 const createServiceProvider = async (req, res, next) => {
   try {
@@ -130,11 +129,6 @@ const createServiceProvider = async (req, res, next) => {
       throw new ApiError(409, "Phone number already used by another provider");
     }
 
-    // Check if this is user's first provider → upgrade role
-    const existingCount = await prisma.serviceProvider.count({
-      where: { userId: req.user.id },
-    });
-
     const provider = await prisma.serviceProvider.create({
       data: {
         name,
@@ -153,14 +147,6 @@ const createServiceProvider = async (req, res, next) => {
       },
       include: providerInclude,
     });
-
-    // Upgrade role only on first provider creation
-    if (existingCount === 0) {
-      await prisma.user.update({
-        where: { id: req.user.id },
-        data: { role: "SERVICE_PROVIDER" },
-      });
-    }
 
     res.json(
       new ApiResponse(
