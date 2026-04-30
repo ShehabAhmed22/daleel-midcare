@@ -127,7 +127,6 @@ const createServiceProvider = async (req, res, next) => {
     } = req.body;
 
     if (!name) throw new ApiError(400, "name is required");
-    if (!serviceTypeId) throw new ApiError(400, "serviceTypeId is required");
     if (!categoryId) throw new ApiError(400, "categoryId is required");
     if (!phoneNumber) throw new ApiError(400, "phoneNumber is required");
 

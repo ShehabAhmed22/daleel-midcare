@@ -126,8 +126,8 @@ model ServiceProvider {
   userId Int
   user   User @relation(fields: [userId], references: [id])
 
-  serviceTypeId Int
-  serviceType   ServiceType @relation(fields: [serviceTypeId], references: [id])
+  serviceTypeId Int?
+  serviceType   ServiceType? @relation(fields: [serviceTypeId], references: [id])
 
   categoryId Int
   category   Category @relation(fields: [categoryId], references: [id])
