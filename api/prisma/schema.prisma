@@ -114,6 +114,7 @@ model ServiceProvider {
   isActive         Boolean        @default(true)
   phoneNumber      String         @unique
   whatsPhoneNumber String?
+  desc             String?
   age              Int?
   address          String?
   profilePic       String?
@@ -194,20 +195,20 @@ model Review {
   rating  Int    // 1–5
   desc    String?
   image   String?
- 
+
   // ── author (every user can review) ──
   userId Int
   user   User @relation(fields: [userId], references: [id])
- 
+
   // ── optional targets ──
   thingId Int?
   thing   Thing? @relation(fields: [thingId], references: [id])
- 
+
   serviceProviderId Int?
   serviceProvider   ServiceProvider? @relation(fields: [serviceProviderId], references: [id])
- 
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
- 
+
   @@map("reviews")
 }

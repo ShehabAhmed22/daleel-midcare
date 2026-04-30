@@ -358,6 +358,48 @@ const resetPassword = async (req, res) => {
   }
 };
 
+// ─────────────────────────────────────────────────────────────
+// Change Password (authenticated)
+// ─────────────────────────────────────────────────────────────
+const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword)
+      return res
+        .status(400)
+        .json({ error: "currentPassword and newPassword are required" });
+
+    if (newPassword.length < 6)
+      return res
+        .status(400)
+        .json({ error: "New password must be at least 6 characters" });
+
+    if (currentPassword === newPassword)
+      return res
+        .status(400)
+        .json({ error: "New password must differ from the current password" });
+
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    if (!(await bcrypt.compare(currentPassword, user.password)))
+      return res.status(401).json({ error: "Current password is incorrect" });
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: await bcrypt.hash(newPassword, 10) },
+    });
+
+    return res.status(200).json({ message: "Password changed successfully." });
+  } catch (err) {
+    console.error("changePassword error:", err);
+    return res
+      .status(500)
+      .json({ error: "Server error", details: err.message });
+  }
+};
+
 module.exports = {
   register,
   login,
@@ -366,4 +408,5 @@ module.exports = {
   forgotPassword,
   verifyOTP,
   resetPassword,
+  changePassword,
 };

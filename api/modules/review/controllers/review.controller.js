@@ -1,4 +1,3 @@
-// Elbasha
 const prisma = require("../../../config/db");
 const { ApiError } = require("../../../utils/apiError");
 const { ApiResponse } = require("../../../utils/apiResponse");
@@ -12,9 +11,42 @@ const REVIEW_SELECT = {
   image: true,
   createdAt: true,
   updatedAt: true,
-  user: { select: { id: true, username: true, profilePic: true } },
-  thing: { select: { id: true, name: true } },
-  serviceProvider: { select: { id: true, name: true } },
+  user: {
+    select: {
+      id: true,
+      username: true,
+      profilePic: true,
+      phoneNumber: true,
+      whatsAppNumber: true,
+    },
+  },
+  thing: {
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      desc: true,
+      image: true,
+      days: true,
+      openedAt: true,
+      closedAt: true,
+    },
+  },
+  serviceProvider: {
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      phoneNumber: true,
+      whatsPhoneNumber: true,
+      desc: true,
+      age: true,
+      profilePic: true,
+      days: true,
+      openedAt: true,
+      closedAt: true,
+    },
+  },
 };
 
 /**
@@ -234,10 +266,92 @@ const deleteReview = async (req, res, next) => {
   }
 };
 
+/**
+ * GET /api/reviews/average?thingId=&serviceProviderId=
+ */
+const getAverageRating = async (req, res, next) => {
+  try {
+    const { thingId, serviceProviderId } = req.query;
+
+    if (!thingId && !serviceProviderId)
+      throw new ApiError(
+        400,
+        "Provide either thingId or serviceProviderId as a query param",
+      );
+
+    if (thingId && serviceProviderId)
+      throw new ApiError(
+        400,
+        "Provide only one of thingId or serviceProviderId, not both",
+      );
+
+    const where = {
+      ...(thingId && { thingId: Number(thingId) }),
+      ...(serviceProviderId && {
+        serviceProviderId: Number(serviceProviderId),
+      }),
+    };
+
+    // check target exists
+    if (thingId) {
+      const thing = await prisma.thing.findUnique({
+        where: { id: Number(thingId) },
+        select: { id: true, name: true },
+      });
+      if (!thing) throw new ApiError(404, "Thing not found");
+    }
+
+    if (serviceProviderId) {
+      const sp = await prisma.serviceProvider.findUnique({
+        where: { id: Number(serviceProviderId) },
+        select: { id: true, name: true },
+      });
+      if (!sp) throw new ApiError(404, "Service provider not found");
+    }
+
+    const agg = await prisma.review.aggregate({
+      where,
+      _avg: { rating: true },
+      _count: { rating: true },
+      _min: { rating: true },
+      _max: { rating: true },
+    });
+
+    // breakdown: how many reviews per star (1–5)
+    const breakdown = await prisma.review.groupBy({
+      by: ["rating"],
+      where,
+      _count: { rating: true },
+      orderBy: { rating: "asc" },
+    });
+
+    const starBreakdown = [1, 2, 3, 4, 5].reduce((acc, star) => {
+      const found = breakdown.find((b) => b.rating === star);
+      acc[star] = found ? found._count.rating : 0;
+      return acc;
+    }, {});
+
+    res.status(200).json(
+      new ApiResponse(200, {
+        targetType: thingId ? "thing" : "serviceProvider",
+        targetId: Number(thingId || serviceProviderId),
+        average: agg._avg.rating ? Number(agg._avg.rating.toFixed(1)) : null,
+        totalReviews: agg._count.rating,
+        minRating: agg._min.rating,
+        maxRating: agg._max.rating,
+        starBreakdown,
+      }),
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getAllReviews,
   getReviewById,
   createReview,
   updateReview,
   deleteReview,
+  getAverageRating,
 };

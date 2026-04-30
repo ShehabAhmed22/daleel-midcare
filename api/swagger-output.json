@@ -1072,6 +1072,103 @@
         }
       }
     },
+    "/api/auth/change-password": {
+      "post": {
+        "summary": "Change password for authenticated user",
+        "description": "Allows a logged-in user to change their password by providing\ntheir current password and a new one.\nRequires a valid Bearer token.\n",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "format": "password",
+                    "example": "secret123"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 6,
+                    "example": "newSecret456"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password changed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Password changed successfully."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing fields, password too short, or same as current",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "New password must differ from the current password"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized — token missing/invalid OR current password is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Current password is incorrect"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      }
+    },
     "/api/categories": {
       "get": {
         "summary": "Get all categories (with filters)",
@@ -1567,6 +1664,126 @@
           },
           "404": {
             "description": "Review not found"
+          }
+        }
+      }
+    },
+    "/api/reviews/average": {
+      "get": {
+        "summary": "Get average rating for a Thing or Service Provider",
+        "description": "Returns the average rating, total review count, min/max rating,\nand a per-star breakdown (1–5) for the given target.\nProvide **either** `thingId` or `serviceProviderId`, not both.\n",
+        "tags": [
+          "Reviews"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "thingId",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID of the thing to aggregate (mutually exclusive with serviceProviderId)",
+            "example": 3
+          },
+          {
+            "in": "query",
+            "name": "serviceProviderId",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID of the service provider to aggregate (mutually exclusive with thingId)",
+            "example": 7
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aggregated rating data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "targetType": {
+                      "type": "string",
+                      "enum": [
+                        "thing",
+                        "serviceProvider"
+                      ],
+                      "example": "serviceProvider"
+                    },
+                    "targetId": {
+                      "type": "integer",
+                      "example": 7
+                    },
+                    "average": {
+                      "type": "number",
+                      "nullable": true,
+                      "description": "Average rating rounded to 1 decimal (null if no reviews)",
+                      "example": 4.3
+                    },
+                    "totalReviews": {
+                      "type": "integer",
+                      "example": 28
+                    },
+                    "minRating": {
+                      "type": "integer",
+                      "nullable": true,
+                      "example": 2
+                    },
+                    "maxRating": {
+                      "type": "integer",
+                      "nullable": true,
+                      "example": 5
+                    },
+                    "starBreakdown": {
+                      "type": "object",
+                      "description": "Count of reviews per star value",
+                      "properties": {
+                        "1": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "2": {
+                          "type": "integer",
+                          "example": 2
+                        },
+                        "3": {
+                          "type": "integer",
+                          "example": 4
+                        },
+                        "4": {
+                          "type": "integer",
+                          "example": 9
+                        },
+                        "5": {
+                          "type": "integer",
+                          "example": 12
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or conflicting query params",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Provide either thingId or serviceProviderId as a query param"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Thing or Service Provider not found"
           }
         }
       }

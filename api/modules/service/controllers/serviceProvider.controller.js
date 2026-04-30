@@ -4,7 +4,16 @@ const { ApiResponse } = require("../../../utils/apiResponse");
 const { Pagination } = require("../../../utils/pagination");
 
 const providerInclude = {
-  user: { select: { id: true, username: true, phoneNumber: true, role: true } },
+  user: {
+    select: {
+      id: true,
+      username: true,
+      phoneNumber: true,
+      whatsAppNumber: true,
+      profilePic: true,
+      role: true,
+    },
+  },
   serviceType: true,
   category: true,
 };
@@ -108,6 +117,7 @@ const createServiceProvider = async (req, res, next) => {
       categoryId,
       phoneNumber,
       whatsPhoneNumber,
+      desc,
       age,
       address,
       profilePic,
@@ -137,6 +147,7 @@ const createServiceProvider = async (req, res, next) => {
         categoryId: Number(categoryId),
         phoneNumber,
         ...(whatsPhoneNumber && { whatsPhoneNumber }),
+        ...(desc && { desc }),
         ...(age && { age: Number(age) }),
         ...(address && { address }),
         ...(profilePic && { profilePic }),
@@ -161,7 +172,7 @@ const createServiceProvider = async (req, res, next) => {
 };
 
 // ─────────────────────────────────────────────────────────────
-// UPDATE  (owner edits own fields; ADMIN can also change status/isActive)
+// UPDATE
 // ─────────────────────────────────────────────────────────────
 const updateServiceProvider = async (req, res, next) => {
   try {
@@ -184,13 +195,13 @@ const updateServiceProvider = async (req, res, next) => {
       categoryId,
       phoneNumber,
       whatsPhoneNumber,
+      desc,
       age,
       address,
       profilePic,
       days,
       openedAt,
       closedAt,
-      // Admin-only
       status,
       isActive,
     } = req.body;
@@ -220,18 +231,18 @@ const updateServiceProvider = async (req, res, next) => {
         ...(categoryId && { categoryId: Number(categoryId) }),
         ...(phoneNumber && { phoneNumber }),
         ...(whatsPhoneNumber !== undefined && { whatsPhoneNumber }),
+        ...(desc !== undefined && { desc }),
         ...(age !== undefined && { age: age ? Number(age) : null }),
         ...(address !== undefined && { address }),
         ...(profilePic !== undefined && { profilePic }),
         ...(days !== undefined && { days }),
         ...(openedAt !== undefined && { openedAt }),
         ...(closedAt !== undefined && { closedAt }),
-        // Admin-only fields
-        ...(isAdmin && status && { status }),
-        ...(isAdmin &&
-          isActive !== undefined && {
-            isActive: isActive === true || isActive === "true",
-          }),
+        // ✅ All users can send these; non-owners already blocked above
+        ...(status && { status }),
+        ...(isActive !== undefined && {
+          isActive: isActive === true || isActive === "true",
+        }),
       },
       include: providerInclude,
     });
@@ -239,14 +250,12 @@ const updateServiceProvider = async (req, res, next) => {
     // ── Role sync on status change ──────────────────────────
     if (isAdmin && status) {
       if (status === "REJECTED") {
-        // Check if the user still has other non-rejected providers
         const activeCount = await prisma.serviceProvider.count({
           where: {
             userId: existing.userId,
             status: { not: "REJECTED" },
           },
         });
-        // Downgrade only if no remaining active/pending providers
         if (activeCount === 0) {
           await prisma.user.update({
             where: { id: existing.userId },

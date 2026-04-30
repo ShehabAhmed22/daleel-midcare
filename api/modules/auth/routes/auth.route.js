@@ -7,6 +7,7 @@ const {
   forgotPassword,
   verifyOTP,
   resetPassword,
+  changePassword,
 } = require("../controllers/auth.controller");
 const { authenticate } = require("../../../middlewares/auth.middleware");
 
@@ -422,5 +423,74 @@ router.post("/verify-otp", verifyOTP);
  *         description: Server error
  */
 router.post("/reset-password", resetPassword);
+
+/**
+ * @swagger
+ * /api/auth/change-password:
+ *   post:
+ *     summary: Change password for authenticated user
+ *     description: |
+ *       Allows a logged-in user to change their password by providing
+ *       their current password and a new one.
+ *       Requires a valid Bearer token.
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - currentPassword
+ *               - newPassword
+ *             properties:
+ *               currentPassword:
+ *                 type: string
+ *                 format: password
+ *                 example: secret123
+ *               newPassword:
+ *                 type: string
+ *                 format: password
+ *                 minLength: 6
+ *                 example: newSecret456
+ *     responses:
+ *       200:
+ *         description: Password changed successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "Password changed successfully."
+ *       400:
+ *         description: Missing fields, password too short, or same as current
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "New password must differ from the current password"
+ *       401:
+ *         description: Unauthorized — token missing/invalid OR current password is wrong
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Current password is incorrect"
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
+router.post("/change-password", authenticate, changePassword);
 
 module.exports = router;
