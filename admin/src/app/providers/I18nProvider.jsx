@@ -1,13 +1,18 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 const I18nContext = createContext();
 
 export default function I18nProvider({ children }) {
-  const [lang, setLang] = useState("en");
+  const [lang, setLang] = useState(() => localStorage.getItem("lang") || "ar");
+
+  useEffect(() => {
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.documentElement.lang = lang;
+    localStorage.setItem("lang", lang);
+  }, [lang]);
 
   const toggleLang = () => {
-    setLang((prev) => (prev === "en" ? "ar" : "en"));
-    document.documentElement.dir = lang === "en" ? "rtl" : "ltr";
+    setLang((prev) => (prev === "ar" ? "en" : "ar"));
   };
 
   return (

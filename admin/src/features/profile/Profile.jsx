@@ -22,22 +22,74 @@ import {
   Camera,
   Loader2,
 } from "lucide-react";
+import { useLang } from "../../app/providers/I18nProvider";
+
+// ── Translations ───────────────────────────────────────────────────────────────
+const translations = {
+  en: {
+    profileTitle: "Profile Information",
+    myProviders: "My Service Providers",
+    username: "Username",
+    whatsapp: "WhatsApp Number",
+    address: "Address",
+    phone: "Phone Number (read-only)",
+    saveChanges: "Save Changes",
+    saving: "Saving…",
+    uploadingImage: "Uploading image…",
+    updateFailed: "Update failed. Please try again.",
+    updateSuccess: "Profile updated successfully ✓",
+    noProviders: "You haven't added any service providers yet.",
+    confirm: "Confirm",
+    cancel: "Cancel",
+    locked: "Locked",
+    pendingNote: "You can only delete providers with",
+    pendingStatus: "Pending",
+    pendingNoteSuffix: "status.",
+    status: {
+      PENDING: "Pending",
+      ACCEPTED: "Accepted",
+      REJECTED: "Rejected",
+    },
+  },
+  ar: {
+    profileTitle: "معلومات الملف الشخصي",
+    myProviders: "مقدمو الخدمة",
+    username: "اسم المستخدم",
+    whatsapp: "رقم واتساب",
+    address: "العنوان",
+    phone: "رقم الهاتف (للقراءة فقط)",
+    saveChanges: "حفظ التغييرات",
+    saving: "جارٍ الحفظ…",
+    uploadingImage: "جارٍ رفع الصورة…",
+    updateFailed: "فشل التحديث. يرجى المحاولة مرة أخرى.",
+    updateSuccess: "تم تحديث الملف الشخصي بنجاح ✓",
+    noProviders: "لم تضف أي مقدمي خدمة بعد.",
+    confirm: "تأكيد",
+    cancel: "إلغاء",
+    locked: "مقفل",
+    pendingNote: "يمكنك فقط حذف مقدمي الخدمة بحالة",
+    pendingStatus: "قيد الانتظار",
+    pendingNoteSuffix: ".",
+    status: {
+      PENDING: "قيد الانتظار",
+      ACCEPTED: "مقبول",
+      REJECTED: "مرفوض",
+    },
+  },
+};
 
 // ── Status badge ───────────────────────────────────────────────────────────────
-function StatusBadge({ status }) {
+function StatusBadge({ status, t }) {
   const map = {
     PENDING: {
-      label: "Pending",
       icon: <Clock size={11} />,
       cls: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
     },
     ACCEPTED: {
-      label: "Accepted",
       icon: <CheckCircle2 size={11} />,
       cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
     },
     REJECTED: {
-      label: "Rejected",
       icon: <XCircle size={11} />,
       cls: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
     },
@@ -48,7 +100,7 @@ function StatusBadge({ status }) {
       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${config.cls}`}
     >
       {config.icon}
-      {config.label}
+      {t.status[status]}
     </span>
   );
 }
@@ -77,7 +129,7 @@ function Field({ label, name, value, onChange, placeholder, disabled, icon }) {
       </label>
       <div className="relative">
         {icon && (
-          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500">
+          <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500">
             {icon}
           </span>
         )}
@@ -87,7 +139,7 @@ function Field({ label, name, value, onChange, placeholder, disabled, icon }) {
           onChange={onChange}
           placeholder={placeholder}
           disabled={disabled}
-          className={`w-full py-2.5 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 disabled:opacity-50 disabled:cursor-not-allowed transition-shadow ${icon ? "pl-10 pr-3.5" : "px-3.5"}`}
+          className={`w-full py-2.5 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 disabled:opacity-50 disabled:cursor-not-allowed transition-shadow ${icon ? "ps-10 pe-3.5" : "px-3.5"}`}
         />
       </div>
     </div>
@@ -99,6 +151,8 @@ function Field({ label, name, value, onChange, placeholder, disabled, icon }) {
 // ─────────────────────────────────────────────────────────────────────────────
 export default function Profile() {
   const { user } = useAuth();
+  const { lang } = useLang();
+  const t = translations[lang];
 
   const [form, setForm] = useState({
     username: user?.username ?? "",
@@ -107,43 +161,34 @@ export default function Profile() {
     profilePic: user?.profilePic ?? "",
   });
 
-  // Local preview while uploading
   const [previewUrl, setPreviewUrl] = useState(user?.profilePic ?? "");
   const [uploading, setUploading] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   const fileInputRef = useRef(null);
 
-  // ── hooks ──────────────────────────────────────────────────────────────────
   const updateUser = useUpdateUser();
   const deleteMyProvider = useDeleteMyServiceProvider();
   const { data: myProvidersData, isLoading: loadingProviders } =
     useMyServiceProviders();
   const providers = myProvidersData?.data ?? [];
 
-  // ── image upload handler ───────────────────────────────────────────────────
   const handleImageChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    // Show local preview immediately
     setPreviewUrl(URL.createObjectURL(file));
     setUploading(true);
-
     try {
-      const url = await upload(file); // → Cloudinary URL string
+      const url = await upload(file);
       setForm((p) => ({ ...p, profilePic: url }));
       setPreviewUrl(url);
-    } catch (err) {
-      // upload() already shows an alert on failure
-      // revert preview back to original
+    } catch {
       setPreviewUrl(user?.profilePic ?? "");
     } finally {
       setUploading(false);
     }
   };
 
-  // ── form handlers ──────────────────────────────────────────────────────────
   const handleChange = (e) =>
     setForm((p) => ({ ...p, [e.target.name]: e.target.value }));
 
@@ -171,7 +216,6 @@ export default function Profile() {
       <div className="max-w-2xl mx-auto px-4 py-10 space-y-6">
         {/* ── Header ────────────────────────────────────────────────────────── */}
         <div className="flex items-center gap-4">
-          {/* Avatar with upload trigger */}
           <div className="relative shrink-0">
             {previewUrl ? (
               <img
@@ -184,14 +228,11 @@ export default function Profile() {
                 {user?.username?.[0]?.toUpperCase() ?? "?"}
               </div>
             )}
-
-            {/* Upload overlay button */}
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-blue-600 hover:bg-blue-700 border-2 border-white dark:border-gray-950 flex items-center justify-center shadow transition-colors disabled:opacity-60"
-              title="Change profile picture"
+              className="absolute -bottom-1.5 -end-1.5 w-7 h-7 rounded-full bg-blue-600 hover:bg-blue-700 border-2 border-white dark:border-gray-950 flex items-center justify-center shadow transition-colors disabled:opacity-60"
             >
               {uploading ? (
                 <Loader2 size={13} className="text-white animate-spin" />
@@ -199,8 +240,6 @@ export default function Profile() {
                 <Camera size={13} className="text-white" />
               )}
             </button>
-
-            {/* Hidden file input */}
             <input
               ref={fileInputRef}
               type="file"
@@ -226,17 +265,17 @@ export default function Profile() {
             </div>
             {uploading && (
               <p className="text-xs text-blue-500 dark:text-blue-400 mt-1">
-                Uploading image…
+                {t.uploadingImage}
               </p>
             )}
           </div>
         </div>
 
         {/* ── Profile Information ──────────────────────────────────────────── */}
-        <Section title="Profile Information" icon={<User size={16} />}>
+        <Section title={t.profileTitle} icon={<User size={16} />}>
           <form onSubmit={handleSubmit} className="space-y-4">
             <Field
-              label="Username"
+              label={t.username}
               name="username"
               value={form.username}
               onChange={handleChange}
@@ -244,7 +283,7 @@ export default function Profile() {
               icon={<User size={14} />}
             />
             <Field
-              label="WhatsApp Number"
+              label={t.whatsapp}
               name="whatsAppNumber"
               value={form.whatsAppNumber}
               onChange={handleChange}
@@ -252,17 +291,15 @@ export default function Profile() {
               icon={<MessageCircle size={14} />}
             />
             <Field
-              label="Address"
+              label={t.address}
               name="address"
               value={form.address}
               onChange={handleChange}
               placeholder="Cairo, Egypt"
               icon={<MapPin size={14} />}
             />
-
-            {/* Phone — read-only */}
             <Field
-              label="Phone Number (read-only)"
+              label={t.phone}
               name="phoneNumber"
               value={user?.phoneNumber ?? ""}
               disabled
@@ -273,8 +310,7 @@ export default function Profile() {
             {updateUser.isError && (
               <div className="px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800">
                 <p className="text-sm text-red-600 dark:text-red-400">
-                  {updateUser.error?.response?.data?.error ??
-                    "Update failed. Please try again."}
+                  {updateUser.error?.response?.data?.error ?? t.updateFailed}
                 </p>
               </div>
             )}
@@ -282,7 +318,7 @@ export default function Profile() {
             {updateUser.isSuccess && (
               <div className="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
                 <p className="text-sm text-emerald-600 dark:text-emerald-400">
-                  Profile updated successfully ✓
+                  {t.updateSuccess}
                 </p>
               </div>
             )}
@@ -293,13 +329,13 @@ export default function Profile() {
               className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-colors"
             >
               <Save size={15} />
-              {updateUser.isPending ? "Saving…" : "Save Changes"}
+              {updateUser.isPending ? t.saving : t.saveChanges}
             </button>
           </form>
         </Section>
 
         {/* ── My Service Providers ─────────────────────────────────────────── */}
-        <Section title="My Service Providers" icon={<Briefcase size={16} />}>
+        <Section title={t.myProviders} icon={<Briefcase size={16} />}>
           {loadingProviders ? (
             <div className="space-y-3">
               {[1, 2].map((i) => (
@@ -316,7 +352,7 @@ export default function Profile() {
                 className="mx-auto text-gray-300 dark:text-gray-700 mb-2"
               />
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                You haven't added any service providers yet.
+                {t.noProviders}
               </p>
             </div>
           ) : (
@@ -326,18 +362,16 @@ export default function Profile() {
                   key={provider.id}
                   className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60"
                 >
-                  {/* Avatar */}
                   <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold text-sm shrink-0 select-none">
                     {provider.name?.[0]?.toUpperCase()}
                   </div>
 
-                  {/* Info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
                         {provider.name}
                       </span>
-                      <StatusBadge status={provider.status} />
+                      <StatusBadge status={provider.status} t={t} />
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       {provider.category?.name && (
@@ -359,7 +393,6 @@ export default function Profile() {
                     </div>
                   </div>
 
-                  {/* Delete — PENDING only */}
                   <div className="shrink-0">
                     {provider.status === "PENDING" ? (
                       confirmDeleteId === provider.id ? (
@@ -369,20 +402,19 @@ export default function Profile() {
                             disabled={deleteMyProvider.isPending}
                             className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
                           >
-                            {deleteMyProvider.isPending ? "…" : "Confirm"}
+                            {deleteMyProvider.isPending ? "…" : t.confirm}
                           </button>
                           <button
                             onClick={() => setConfirmDeleteId(null)}
                             className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 text-xs font-semibold rounded-lg transition-colors"
                           >
-                            Cancel
+                            {t.cancel}
                           </button>
                         </div>
                       ) : (
                         <button
                           onClick={() => setConfirmDeleteId(provider.id)}
                           className="p-2 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                          title="Delete provider"
                         >
                           <Trash2 size={15} />
                         </button>
@@ -390,7 +422,7 @@ export default function Profile() {
                     ) : (
                       <span className="text-xs text-gray-300 dark:text-gray-600 flex items-center gap-1">
                         <AlertTriangle size={12} />
-                        <span className="hidden sm:block">Locked</span>
+                        <span className="hidden sm:block">{t.locked}</span>
                       </span>
                     )}
                   </div>
@@ -401,8 +433,9 @@ export default function Profile() {
 
           <p className="mt-4 text-xs text-gray-400 dark:text-gray-600 flex items-start gap-1.5">
             <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-            You can only delete providers with{" "}
-            <strong className="font-semibold">Pending</strong> status.
+            {t.pendingNote}{" "}
+            <strong className="font-semibold">{t.pendingStatus}</strong>{" "}
+            {t.pendingNoteSuffix}
           </p>
         </Section>
       </div>

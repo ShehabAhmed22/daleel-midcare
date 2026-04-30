@@ -14,6 +14,41 @@ import {
   Check,
 } from "lucide-react";
 
+const translations = {
+  en: {
+    createAccount: "Create account",
+    subtitle: "Fill in the details below to get started",
+    iAm: "I am a…",
+    normalUser: "Normal User",
+    normalUserDesc: "Browse & discover services",
+    serviceProvider: "Service Provider",
+    serviceProviderDesc: "Offer & manage services",
+    username: "Username",
+    phoneNumber: "Phone Number",
+    password: "Password",
+    creatingAccount: "Creating account...",
+    registerFailed: "Registration failed. Please try again.",
+    alreadyHaveAccount: "Already have an account?",
+    signIn: "Sign in",
+  },
+  ar: {
+    createAccount: "إنشاء حساب",
+    subtitle: "أدخل بياناتك أدناه للبدء",
+    iAm: "أنا…",
+    normalUser: "مستخدم عادي",
+    normalUserDesc: "تصفح واكتشف الخدمات",
+    serviceProvider: "مقدم خدمة",
+    serviceProviderDesc: "قدّم وأدر خدماتك",
+    username: "اسم المستخدم",
+    phoneNumber: "رقم الهاتف",
+    password: "كلمة المرور",
+    creatingAccount: "جارٍ إنشاء الحساب...",
+    registerFailed: "فشل إنشاء الحساب. يرجى المحاولة مرة أخرى.",
+    alreadyHaveAccount: "لديك حساب بالفعل؟",
+    signIn: "تسجيل الدخول",
+  },
+};
+
 export default function Register() {
   const [form, setForm] = useState({
     username: "",
@@ -28,6 +63,7 @@ export default function Register() {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const { lang, toggleLang } = useLang();
+  const t = translations[lang];
 
   const handleChange = (e) =>
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -76,20 +112,19 @@ export default function Register() {
       {/* Form */}
       <div className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md">
-          {/* Card */}
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-sm p-8">
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
-              Create account
+              {t.createAccount}
             </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-7">
-              Fill in the details below to get started
+              {t.subtitle}
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* ── Role Selector ── */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  I am a…
+                  {t.iAm}
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   {/* USER card */}
@@ -104,7 +139,7 @@ export default function Register() {
                       }`}
                   >
                     {!isProvider && (
-                      <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center">
+                      <span className="absolute top-2 end-2 w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center">
                         <Check
                           size={10}
                           className="text-white"
@@ -120,10 +155,10 @@ export default function Register() {
                     </div>
                     <div className="text-center">
                       <p className="text-sm font-semibold leading-tight">
-                        Normal User
+                        {t.normalUser}
                       </p>
                       <p className="text-xs opacity-70 mt-0.5 leading-tight">
-                        Browse & discover services
+                        {t.normalUserDesc}
                       </p>
                     </div>
                   </button>
@@ -140,7 +175,7 @@ export default function Register() {
                       }`}
                   >
                     {isProvider && (
-                      <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center">
+                      <span className="absolute top-2 end-2 w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center">
                         <Check
                           size={10}
                           className="text-white"
@@ -156,10 +191,10 @@ export default function Register() {
                     </div>
                     <div className="text-center">
                       <p className="text-sm font-semibold leading-tight">
-                        Service Provider
+                        {t.serviceProvider}
                       </p>
                       <p className="text-xs opacity-70 mt-0.5 leading-tight">
-                        Offer & manage services
+                        {t.serviceProviderDesc}
                       </p>
                     </div>
                   </button>
@@ -169,7 +204,7 @@ export default function Register() {
               {/* ── Username ── */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                  Username
+                  {t.username}
                 </label>
                 <input
                   name="username"
@@ -184,7 +219,7 @@ export default function Register() {
               {/* ── Phone Number ── */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                  Phone Number
+                  {t.phoneNumber}
                 </label>
                 <input
                   name="phoneNumber"
@@ -199,7 +234,7 @@ export default function Register() {
               {/* ── Password ── */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                  Password
+                  {t.password}
                 </label>
                 <div className="relative">
                   <input
@@ -209,12 +244,12 @@ export default function Register() {
                     onChange={handleChange}
                     placeholder="••••••••"
                     required
-                    className="w-full px-3.5 py-2.5 pr-11 text-sm rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-shadow"
+                    className="w-full px-3.5 py-2.5 pe-11 text-sm rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-shadow"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((p) => !p)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                    className="absolute end-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -225,8 +260,7 @@ export default function Register() {
               {register.isError && (
                 <div className="px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800">
                   <p className="text-sm text-red-600 dark:text-red-400">
-                    {register.error?.response?.data?.error ||
-                      "Registration failed. Please try again."}
+                    {register.error?.response?.data?.error ?? t.registerFailed}
                   </p>
                 </div>
               )}
@@ -242,18 +276,18 @@ export default function Register() {
                       : "bg-blue-600 hover:bg-blue-700 focus:ring-2 focus:ring-blue-500"
                   }`}
               >
-                {register.isPending ? "Creating account..." : "Create account"}
+                {register.isPending ? t.creatingAccount : t.createAccount}
               </button>
             </form>
 
             {/* ── Footer ── */}
             <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
-              Already have an account?{" "}
+              {t.alreadyHaveAccount}{" "}
               <Link
                 to="/login"
                 className="text-blue-600 dark:text-blue-400 hover:underline font-semibold"
               >
-                Sign in
+                {t.signIn}
               </Link>
             </p>
           </div>

@@ -9,26 +9,54 @@ import {
   Megaphone,
   BriefcaseMedical,
 } from "lucide-react";
+import { useLang } from "../../app/providers/I18nProvider";
+
+const translations = {
+  en: {
+    adminPanel: "Admin Panel",
+    Dashboard: "Dashboard",
+    Users: "Users",
+    Categories: "Categories",
+    Things: "Things",
+    Services: "Services",
+    Medicines: "Medicines",
+    Advertisments: "Advertisments",
+    Profile: "Profile",
+  },
+  ar: {
+    adminPanel: "لوحة التحكم",
+    Dashboard: "الرئيسية",
+    Users: "المستخدمون",
+    Categories: "الفئات",
+    Things: "الأماكن",
+    Services: "مقدمو الخدمة",
+    Medicines: "الأدوية",
+    Advertisments: "الإعلانات",
+    Profile: "الملف الشخصي",
+  },
+};
 
 export default function Sidebar() {
   const location = useLocation();
+  const { lang } = useLang();
+  const t = translations[lang];
 
   const menu = [
-    { name: "Dashboard", path: "/", icon: LayoutDashboard },
-    { name: "Users", path: "/users", icon: Users },
-    { name: "Categories", path: "/categories", icon: Grid3X3 },
-    { name: "Things", path: "/things", icon: Hospital },
-    { name: "Services", path: "/services", icon: Layers },
-    { name: "Medicines", path: "/medicine", icon: BriefcaseMedical },
-    { name: "Advertisments", path: "/advertisment", icon: Megaphone },
-    { name: "Profile", path: "/profile", icon: User },
+    { key: "Dashboard", path: "/", icon: LayoutDashboard },
+    { key: "Users", path: "/users", icon: Users },
+    { key: "Categories", path: "/categories", icon: Grid3X3 },
+    { key: "Things", path: "/things", icon: Hospital },
+    { key: "Services", path: "/services", icon: Layers },
+    { key: "Medicines", path: "/medicine", icon: BriefcaseMedical },
+    { key: "Advertisments", path: "/advertisment", icon: Megaphone },
+    { key: "Profile", path: "/profile", icon: User },
   ];
 
   return (
     <aside className="w-64 h-screen bg-white dark:bg-gray-950 border-r border-gray-200 dark:border-gray-800 p-4">
       {/* Logo */}
       <div className="text-xl font-bold mb-8 text-gray-900 dark:text-white">
-        Admin Panel
+        {t.adminPanel}
       </div>
 
       {/* Menu */}
@@ -50,7 +78,7 @@ export default function Sidebar() {
               `}
             >
               <Icon size={18} />
-              {item.name}
+              {t[item.key]}
             </Link>
           );
         })}
